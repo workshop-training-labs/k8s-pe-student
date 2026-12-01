@@ -1,0 +1,52 @@
+# M2 Ex 9 - the image you pushed to OCIR, running on the shared OKE cluster.
+# Replace the two placeholders first (the lab guide shows a one-line sed):
+#   <REGISTRY>  ocir.ap-hyderabad-1.oci.oraclecloud.com/<tenancy-namespace>
+#   <NN>        your seat number, e.g. 07
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  labels:
+    app: web
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      imagePullSecrets:
+      - name: ocir-pull                   # created with 'kubectl create secret docker-registry'
+      containers:
+      - name: web
+        image: <REGISTRY>/student<NN>/web:1.0
+        ports:
+        - name: http
+          containerPort: 8080
+        env:
+        - name: APP_TITLE
+          value: "Running on OKE"
+        - name: REDIS_HOST
+          value: redis                    # no Redis here yet: /readyz says 503, the page still works
+        - name: POD_NAME
+          valueFrom: {fieldRef: {fieldPath: metadata.name}}
+        - name: NODE_NAME
+          valueFrom: {fieldRef: {fieldPath: spec.nodeName}}
+        - name: POD_NAMESPACE
+          valueFrom: {fieldRef: {fieldPath: metadata.namespace}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+spec:
+  type: ClusterIP                         # LoadBalancer comes on Day 3 (M9)
+  selector:
+    app: web
+  ports:
+  - name: http
+    port: 80
+    targetPort: http
