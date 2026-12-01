@@ -1,0 +1,39 @@
+# M2 Ex 6 - Redis, the second tier. Password comes from the 'redis-auth' Secret.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+  labels:
+    app: redis
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: redis
+  template:
+    metadata:
+      labels:
+        app: redis
+        tier: backend
+    spec:
+      containers:
+      - name: redis
+        image: docker.io/library/redis:7
+        args: ["--requirepass", "$(REDIS_PASSWORD)"]   # $(VAR) is expanded by Kubernetes from env
+        ports:
+        - containerPort: 6379
+        env:
+        - name: REDIS_PASSWORD
+          valueFrom:
+            secretKeyRef: {name: redis-auth, key: REDIS_PASSWORD}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis                     # DNS name the web tier uses: redis (same namespace)
+spec:
+  selector:
+    app: redis
+  ports:
+  - port: 6379
+    targetPort: 6379

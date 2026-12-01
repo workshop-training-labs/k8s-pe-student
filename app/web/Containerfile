@@ -1,0 +1,26 @@
+# K8s PE demo web tier - multi-stage build, runs as a non-root user.
+#   podman build -t web:1.0 --build-arg VERSION=1.0 .
+ARG PYTHON_IMAGE=docker.io/library/python:3.12-slim
+
+# 1. build stage: install the Python packages into /install
+FROM ${PYTHON_IMAGE} AS build
+WORKDIR /src
+COPY requirements.txt .
+RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
+
+# 2. runtime stage: only the installed packages and the app code
+FROM ${PYTHON_IMAGE}
+ARG VERSION=dev
+LABEL org.opencontainers.image.title="k8s-pe-web" \
+      org.opencontainers.image.source="https://github.com/workshop-training-labs/k8s-pe" \
+      org.opencontainers.image.version="${VERSION}"
+ENV APP_VERSION=${VERSION} \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1
+WORKDIR /app
+COPY --from=build /install /usr/local
+COPY app/ ./app/
+# any UID works on Kubernetes; 10001 is not root and owns nothing in the image
+USER 10001
+EXPOSE 8080
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080"]

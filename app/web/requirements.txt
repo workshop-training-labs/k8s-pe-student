@@ -1,0 +1,4 @@
+# Pinned so every student builds the same image (tested 2026-12-01)
+fastapi==0.165.0
+uvicorn==0.55.0
+redis==8.2.0

@@ -1,0 +1,39 @@
+# M2 Ex 3 - one Pod, three containers:
+#   init container  'prepare'          runs to completion BEFORE the others start
+#   native sidecar  'health-reporter'  an init container with restartPolicy: Always -
+#                                      starts before 'web' and keeps running beside it
+#   main container  'web'
+# They share the Pod's network (localhost) and the 'shared' emptyDir volume.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: web-multi
+  labels:
+    app: web-multi
+spec:
+  volumes:
+  - name: shared
+    emptyDir: {}
+  initContainers:
+  - name: prepare
+    image: docker.io/library/busybox:latest
+    command: ["sh", "-c", "echo \"Prepared by the init container at $(date)\" > /work/greeting.txt; sleep 5"]
+    volumeMounts:
+    - {name: shared, mountPath: /work}
+  - name: health-reporter
+    image: docker.io/library/busybox:latest
+    restartPolicy: Always             # <- this makes it a native sidecar (Kubernetes 1.29+)
+    command: ["sh", "-c", "while true; do echo \"$(date +%T) $(wget -qO- http://localhost:8080/healthz 2>&1)\"; sleep 10; done"]
+  containers:
+  - name: web
+    image: localhost/web:1.0
+    imagePullPolicy: IfNotPresent
+    ports:
+    - containerPort: 8080
+    env:
+    - name: GREETING_FILE
+      value: /work/greeting.txt
+    - name: POD_NAME
+      valueFrom: {fieldRef: {fieldPath: metadata.name}}
+    volumeMounts:
+    - {name: shared, mountPath: /work, readOnly: true}
