@@ -12,7 +12,7 @@ RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
 FROM ${PYTHON_IMAGE}
 ARG VERSION=dev
 LABEL org.opencontainers.image.title="k8s-pe-web" \
-      org.opencontainers.image.source="https://github.com/workshop-training-labs/k8s-pe" \
+      org.opencontainers.image.source="https://github.com/workshop-training-labs/k8s-pe-student" \
       org.opencontainers.image.version="${VERSION}"
 ENV APP_VERSION=${VERSION} \
     PYTHONUNBUFFERED=1 \
