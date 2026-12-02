@@ -73,6 +73,7 @@ podman rm -f web
 **1.5 Load the image into kind.**
 
 ```bash
+rm -f /tmp/web-1.0.tar          # podman save won't overwrite an existing archive
 podman save localhost/web:1.0 -o /tmp/web-1.0.tar
 kind load image-archive /tmp/web-1.0.tar --name lab
 podman exec lab-worker crictl images | grep web
@@ -211,7 +212,7 @@ kubectl scale deployment hello --replicas=3
 ```bash
 cd ~/lab/course/app/web
 podman build -t localhost/web:1.1 --build-arg VERSION=1.1 .   # fast: layers are cached
-podman save localhost/web:1.1 -o /tmp/web-1.1.tar && kind load image-archive /tmp/web-1.1.tar --name lab
+rm -f /tmp/web-1.1.tar && podman save localhost/web:1.1 -o /tmp/web-1.1.tar && kind load image-archive /tmp/web-1.1.tar --name lab
 cd ~/lab/work/m2
 
 kubectl set image deployment/hello web=localhost/web:1.1
@@ -575,6 +576,7 @@ Keep `localhost/web:1.0` in kind, the OCIR repository and the `ocir-pull` Secret
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | `podman build` hangs or fails at `pip install` | no route to PyPI from the VM | `curl -sI https://pypi.org/simple/ \| head -1`; if that fails, tell the instructor (egress/NAT) |
+| `podman save` says `docker-archive doesn't support modifying existing images` | the `.tar` from an earlier run is still there | `rm -f /tmp/web-1.0.tar` (or `web-1.1.tar`), then save again |
 | Pod on kind: `ErrImagePull` for `localhost/web:x` | image not loaded into kind, or `imagePullPolicy: Always` | `podman save` + `kind load image-archive` (Ex 1.5); keep `IfNotPresent` |
 | kind was recreated and the web image is gone | `lab cluster` loads only the pre-pulled images | load `localhost/web:1.0` (and 1.1) again |
 | http://localhost:30080 refuses the connection | `web-nodeport` missing, or Pods not Ready | `kubectl get svc web-nodeport`; `kubectl get pods -l app=web` |
