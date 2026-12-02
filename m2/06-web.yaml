@@ -32,6 +32,8 @@ spec:
             configMapKeyRef: {name: web-config, key: APP_COLOR}
         - name: REDIS_HOST
           value: redis
+        - name: REDIS_PORT          # explicit: the 'redis' Service would otherwise inject
+          value: "6379"             # REDIS_PORT=tcp://<ClusterIP>:6379 (service links)
         - name: REDIS_PASSWORD
           valueFrom:
             secretKeyRef: {name: redis-auth, key: REDIS_PASSWORD}
