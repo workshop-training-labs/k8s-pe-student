@@ -9,7 +9,7 @@ Everything you need for the hands-on labs. It is already on your lab VM in `~/la
 | 1 | M1 · Lab platform and Kubernetes architecture | [m1/README.md](m1/README.md) |
 | 1 | M2 · Images, Pods, Deployments, Services and configuration | [m2/README.md](m2/README.md) |
 
-More modules are added here as the course goes on.
+More modules are added here as the course goes on. Each module ends with a clean-up step and starts from a small baseline: a running cluster, Metrics Server and the `localhost/web` image. If you fall behind, `lab start mN` brings you to the start of module N.
 
 ## Your lab VM in one minute
 
@@ -18,6 +18,7 @@ lab help      list the lab commands
 lab status    your cluster, kubectl context and course version
 lab cluster   delete and recreate your kind cluster (after a VM restart, or when it's broken)
 lab update    refresh ~/lab/course, only when the instructor announces a fix
+lab start m3  catch up to the start of a module, only if you're behind
 ```
 
 | Folder | What it is |

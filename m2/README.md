@@ -8,6 +8,8 @@ Outline topics 1.4 and 1.6 to 1.9. You build the course's demo app into an image
 
 ## Before you start
 
+**Starting state:** your kind cluster `lab` running (Metrics Server from M1 is fine to leave). Nothing else from M1 is needed.
+
 ```bash
 lab status                         # cluster 'lab' with 4 of 4 nodes Ready? If it says none: lab cluster
 echo $NN                           # your seat number, saved in M1 (empty? see M1 "Before you start", step 4)
@@ -564,7 +566,7 @@ kubectl --context oke delete -f oke/web-oke.mine.yaml
 kubectl config use-context kind-lab
 ```
 
-Keep the OCIR repository and the `ocir-pull` Secret: later modules deploy from them.
+Keep `localhost/web:1.0` in kind, the OCIR repository and the `ocir-pull` Secret: later modules start from them.
 
 ## Troubleshooting
 
