@@ -217,10 +217,17 @@ kubectl create namespace m1
 kubectl config set-context --current --namespace=m1
 kubectl create deployment web --image=docker.io/library/nginx:stable \
   --replicas=3 --dry-run=client -o yaml > ~/lab/work/web.yaml
-kubectl apply -f ~/lab/work/web.yaml -v=6 2>&1 | grep -E '(GET|POST|PATCH) https'
+kubectl apply -f ~/lab/work/web.yaml -v=6 2>&1 | grep -oE 'verb="[A-Z]+" url="[^"]+/deployments[^"]*" status="[^"]+"'
 ```
 
-**Expected:** a `GET .../namespaces/m1/deployments/web` that returns `404 Not Found`, followed by a `POST .../namespaces/m1/deployments` that returns `201 Created`. Run the same apply again and the POST is replaced by a `PATCH` (or no write at all).
+**Expected** (kubectl 1.36 logs each request as `verb=... url=... status=...`):
+
+```
+verb="GET" url="https://127.0.0.1:<port>/apis/apps/v1/namespaces/m1/deployments/web" status="404 Not Found"
+verb="POST" url="https://127.0.0.1:<port>/apis/apps/v1/namespaces/m1/deployments?fieldManager=kubectl-client-side-apply&fieldValidation=Strict" status="201 Created"
+```
+
+Run the same apply again: only a `GET ... status="200 OK"`, because nothing changed. Edit `replicas` in the file first and you also get a `PATCH`. (Drop the `/deployments` part of the filter to also see kubectl download the OpenAPI schema it validates your YAML against.)
 
 **8.2 Who did what?**
 
