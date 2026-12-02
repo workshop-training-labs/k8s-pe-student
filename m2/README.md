@@ -576,6 +576,7 @@ Keep `localhost/web:1.0` in kind, the OCIR repository and the `ocir-pull` Secret
 | Pod on kind: `ErrImagePull` for `localhost/web:x` | image not loaded into kind, or `imagePullPolicy: Always` | `podman save` + `kind load image-archive` (Ex 1.5); keep `IfNotPresent` |
 | kind was recreated and the web image is gone | `lab cluster` loads only the pre-pulled images | load `localhost/web:1.0` (and 1.1) again |
 | http://localhost:30080 refuses the connection | `web-nodeport` missing, or Pods not Ready | `kubectl get svc web-nodeport`; `kubectl get pods -l app=web` |
+| `/api/info` returns `Internal Server Error`; `kubectl logs` shows `invalid literal for int() ... 'tcp://10.96...:6379'` | Kubernetes injects `REDIS_PORT=tcp://<ClusterIP>:6379` into every Pod because a Service is named `redis` (service links), and an old copy of `06-web.yaml` or of the app doesn't override it | `lab update`, copy `m2/06-web.yaml` again (it sets `REDIS_PORT: "6379"`), rebuild and reload `localhost/web:1.0`, then `kubectl apply -f 06-web.yaml` |
 | Page shows `Redis unavailable: AuthenticationError` | Secret changed, web not restarted | `kubectl rollout restart deployment/web` |
 | Greeting doesn't change after editing the ConfigMap | still within the sync delay, or a `subPath` mount | wait 2 minutes; check `kubectl exec deploy/web -- cat /etc/web/greeting.txt` |
 | `oci` says `NotAuthenticated` (401) | wrong fingerprint, key_file path, or user OCID in `~/.oci/config` | compare with the Console's configuration preview; `oci setup repair-file-permissions --file ~/.oci/config` |

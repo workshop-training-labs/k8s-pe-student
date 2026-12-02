@@ -39,12 +39,20 @@ app = FastAPI(title=SETTINGS["APP_TITLE"], docs_url="/docs", redoc_url=None)
 _redis = None
 
 
+def redis_port(value):
+    """Accept 6379 or tcp://10.96.x.x:6379.
+
+    A Service named 'redis' makes Kubernetes inject REDIS_PORT=tcp://<ip>:6379 into
+    every Pod in the namespace (service links), which would shadow our setting."""
+    return int(str(value).rsplit(":", 1)[-1])
+
+
 def get_redis():
     """One client per process; short timeouts so a missing Redis fails fast."""
     global _redis
     if _redis is None:
         _redis = redis.Redis(
-            host=SETTINGS["REDIS_HOST"], port=int(SETTINGS["REDIS_PORT"]),
+            host=SETTINGS["REDIS_HOST"], port=redis_port(SETTINGS["REDIS_PORT"]),
             password=REDIS_PASSWORD, socket_connect_timeout=1, socket_timeout=1,
             decode_responses=True,
         )
