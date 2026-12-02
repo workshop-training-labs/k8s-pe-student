@@ -115,7 +115,7 @@ lab cluster
 2. If that fails, retries inside `systemd-run --scope --user -p Delegate=yes`.
 3. Runs `lab images`, which loads the pre-pulled images into all four nodes.
 
-**Expected:** `enabling experimental podman provider`, a series of checkmarks ending with `Joining worker nodes`, then `Loading 7 pre-pulled images into kind cluster 'lab'`, `Images loaded.` and four nodes. It takes 2-4 minutes. Run `lab cluster` again any time you want a fresh cluster: it asks before deleting the old one.
+**Expected:** `enabling experimental podman provider`, a series of checkmarks ending with `Joining worker nodes`, then `Loading 7 pre-pulled images into kind cluster 'lab'`, `Images loaded.` and four nodes. It takes 3-5 minutes (about 1.5 for the cluster, the rest for loading the images). Run `lab cluster` again any time you want a fresh cluster: it asks before deleting the old one.
 
 ```bash
 kubectl cluster-info
@@ -130,8 +130,9 @@ podman ps --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'
 ## Exercise 6 — Install Metrics Server with Helm
 
 ```bash
-# The golden image already added the metrics-server Helm repository.
-helm upgrade --install metrics-server metrics-server/metrics-server \
+# The chart comes with the image (~/lab/charts): no download, so 35 students at once
+# don't depend on GitHub's release servers, which time out now and then.
+helm upgrade --install metrics-server ~/lab/charts/metrics-server-*.tgz \
   --namespace kube-system \
   --set 'args={--kubelet-insecure-tls}' \
   --wait
@@ -225,10 +226,10 @@ kubectl apply -f ~/lab/work/web.yaml -v=6 2>&1 | grep -E '(GET|POST|PATCH) https
 
 ```bash
 kubectl get events --sort-by=.lastTimestamp \
-  -o custom-columns=REASON:.reason,FROM:.source.component,OBJECT:.involvedObject.kind,MESSAGE:.message
+  -o custom-columns=REASON:.reason,FROM:.reportingComponent,OBJECT:.involvedObject.kind,MESSAGE:.message
 ```
 
-Match each reason to a component: `ScalingReplicaSet` (deployment controller in kube-controller-manager), `SuccessfulCreate` (ReplicaSet controller), `Scheduled` (default-scheduler), and `Pulling`, `Pulled`, `Created`, `Started` (kubelet). The scheduler only writes `spec.nodeName`; the kubelet on that node does the rest.
+`FROM` uses `reportingComponent`: the scheduler writes its events through the newer events API, which leaves the old `source.component` field empty. Match each reason to a component: `ScalingReplicaSet` (deployment controller in kube-controller-manager), `SuccessfulCreate` (ReplicaSet controller), `Scheduled` (default-scheduler), and `Pulling`, `Pulled`, `Created`, `Started` (kubelet). The scheduler only writes `spec.nodeName`; the kubelet on that node does the rest.
 
 **8.3 The ownership chain.**
 
@@ -416,7 +417,7 @@ lab cluster
 kind export logs ~/lab/work/kind-logs --name lab
 ```
 
-**Note:** clusters on rootless Podman don't reliably survive a VM reboot, because node container IPs can change. Treat the cluster as disposable: recreating it from `~/lab/cluster.yaml` takes about 90 seconds once the image is cached.
+**Note:** clusters on rootless Podman don't reliably survive a VM reboot, because node container IPs can change. Treat the cluster as disposable: recreating it from `~/lab/cluster.yaml` with `lab cluster` takes 3-5 minutes.
 
 ## Troubleshooting
 
