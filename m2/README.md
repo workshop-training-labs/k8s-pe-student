@@ -58,13 +58,15 @@ trivy image --image-src podman --severity HIGH,CRITICAL localhost/web:1.0
 **1.4 Run it with Podman.**
 
 ```bash
-podman run -d --name web -p 8080:8080 localhost/web:1.0
+podman run -d --name web -p 127.0.0.1:8080:8080 localhost/web:1.0
 curl -s localhost:8080/healthz; echo
 curl -s -o /dev/null -w 'readyz: %{http_code}\n' localhost:8080/readyz
 curl -s localhost:8080/api/info | jq .
 podman logs web | tail -3
 podman rm -f web
 ```
+
+**Why `127.0.0.1:`?** It publishes the port on the VM's loopback only, which is all you need. Published on all addresses, `localhost` (IPv6 `::1` first on these VMs) reaches the container over IPv6, where the app doesn't listen, and curl gets `Recv failure: Connection reset by peer`.
 
 **Expected:** `{"status":"ok"}`, then `readyz: 503`. The JSON shows `"hits": null` and `"redis_error": "Redis unavailable: ConnectionError"`, because there's no Redis yet. The app still answers: liveness and readiness are different questions (M3).
 
