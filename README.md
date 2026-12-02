@@ -1,16 +1,38 @@
-# Kubernetes Platform Engineering - lab material
+# Kubernetes Platform Engineering · lab guides and files
 
-Cloned to `~/lab/course` on every lab VM. Run `lab-update` each morning to get the latest version.
+Everything you need for the hands-on labs. It is already on your lab VM in `~/lab/course`.
 
-| Folder | Module | What's in it |
+## Lab guides
+
+| Day | Module | Guide |
 |---|---|---|
-| `app/web/` | M2 onwards | The demo web tier (FastAPI + Redis) and its `Containerfile` |
-| `m2/` | M2 | Pods, a multi-container Pod, Redis, ConfigMap, Secret example, web Deployment + Services |
-| `m2/oke/` | M2 | The web Deployment for the shared OKE cluster (image from OCIR) |
+| 1 | M1 · Lab platform and Kubernetes architecture | [m1/README.md](m1/README.md) |
+| 1 | M2 · Images, Pods, Deployments, Services and configuration | [m2/README.md](m2/README.md) |
 
-The lab guide and slides are handed out by your instructor; this repository holds only the files you apply.
+More modules are added here as the course goes on.
 
-**Copy before you edit.** `lab-update` keeps this folder in step with the course. Work in `~/lab/work`:
-```bash
-cp -r ~/lab/course/m2 ~/lab/work/
+## Your lab VM in one minute
+
 ```
+lab help      list the lab commands
+lab status    your cluster, kubectl context and course version
+lab cluster   delete and recreate your kind cluster (after a VM restart, or when it's broken)
+lab update    refresh ~/lab/course, only when the instructor announces a fix
+```
+
+| Folder | What it is |
+|---|---|
+| `~/lab/course/` | this repository, read-only: guides, YAML, the demo app |
+| `~/lab/work/` | your own copies: copy a module folder here before you edit |
+| `~/lab/cluster.yaml` | what `lab cluster` builds: 1 control plane + 3 workers |
+
+**Reading a guide on the VM:** open it in VS Code and press `Ctrl+Shift+V` for the formatted view, or open this repository on GitHub in Chrome. Commands copy exactly from either.
+
+## What's in this repository
+
+| Folder | Used in | What's in it |
+|---|---|---|
+| `m1/` | M1 | The lab guide |
+| `m2/` | M2 | The lab guide, plus Pod, multi-container Pod, Redis, ConfigMap, Secret example and web Deployment + Services |
+| `m2/oke/` | M2 | The web Deployment for the shared OKE cluster (image from OCIR) |
+| `app/web/` | M2 onwards | The demo web tier (FastAPI + Redis) and its `Containerfile` |
