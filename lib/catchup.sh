@@ -26,9 +26,10 @@ cu_metrics_server() {     # M1 Exercise 6
 
 cu_web_image() {          # M2 Exercises 1.2 and 1.5: localhost/web:<tag> built and loaded into kind
   local tag="${1:-1.0}"
-  # an image built before 3 Dec 2026 lacks the M3 teaching hooks (/chaos/*): rebuild it
+  # an image built before 4 Dec 2026 lacks the M3 teaching hooks (/chaos/*) or the
+  # Redis fail-fast fix (NoBackoff: without it every request waits ~3.4 s when Redis is missing)
   if podman image exists "localhost/web:$tag" && \
-     ! podman run --rm --entrypoint grep "localhost/web:$tag" -q '/chaos/' /app/app/main.py 2>/dev/null; then
+     ! podman run --rm --entrypoint grep "localhost/web:$tag" -q 'NoBackoff' /app/app/main.py 2>/dev/null; then
     say "localhost/web:$tag is from an older course version - rebuilding it"
     podman rmi -f "localhost/web:$tag" >/dev/null
   fi
