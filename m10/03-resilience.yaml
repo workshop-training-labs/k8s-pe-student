@@ -1,0 +1,12 @@
+# M10 Ex 4 - delay half the requests by 2 s, but give up after 1 s; retry 503s twice.
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata: {name: web, namespace: mesh}
+spec:
+  hosts: [web.mesh.svc.cluster.local]
+  http:
+  - fault:
+      delay: {percentage: {value: 50}, fixedDelay: 2s}
+    timeout: 1s
+    route:
+    - destination: {host: web.mesh.svc.cluster.local, subset: v1}
