@@ -1,0 +1,11 @@
+# M6 Ex 6 - copied into a node's /etc/kubernetes/manifests; the kubelet runs it on its own.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: static-web
+  labels: {app: static-web}
+spec:
+  containers:
+  - name: nginx
+    image: docker.io/library/nginx:stable
+    ports: [{containerPort: 80}]

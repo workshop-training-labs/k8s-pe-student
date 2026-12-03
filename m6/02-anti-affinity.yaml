@@ -1,0 +1,48 @@
+# M6 Ex 2 - one replica per node (hard), and a cache that wants to sit next to it (soft).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: spread-hard
+  labels: {course: k8s-pe}
+spec:
+  replicas: 3
+  selector: {matchLabels: {app: spread-hard}}
+  template:
+    metadata: {labels: {app: spread-hard}}
+    spec:
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+          - labelSelector: {matchLabels: {app: spread-hard}}
+            topologyKey: kubernetes.io/hostname
+      containers:
+      - name: nginx
+        image: docker.io/library/nginx:stable
+        resources: {requests: {cpu: 10m, memory: 16Mi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sidecache
+  labels: {course: k8s-pe}
+spec:
+  replicas: 3
+  selector: {matchLabels: {app: sidecache}}
+  template:
+    metadata: {labels: {app: sidecache}}
+    spec:
+      affinity:
+        podAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+          - labelSelector: {matchLabels: {app: spread-hard}}
+            topologyKey: kubernetes.io/hostname
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector: {matchLabels: {app: sidecache}}
+              topologyKey: kubernetes.io/hostname
+      containers:
+      - name: redis
+        image: docker.io/library/redis:7
+        resources: {requests: {cpu: 10m, memory: 16Mi}}
