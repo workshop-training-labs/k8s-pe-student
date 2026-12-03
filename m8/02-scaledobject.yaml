@@ -1,0 +1,18 @@
+# M8 Ex 2 - one worker per 5 queued jobs, up to 10, down to ZERO when the queue is empty.
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: worker
+  labels: {course: k8s-pe}
+spec:
+  scaleTargetRef: {name: worker}
+  minReplicaCount: 0
+  maxReplicaCount: 10
+  pollingInterval: 5          # check the queue every 5 s
+  cooldownPeriod: 30          # 30 s with an empty queue -> scale to 0
+  triggers:
+  - type: redis
+    metadata:
+      address: queue.default.svc.cluster.local:6379
+      listName: jobs
+      listLength: "5"         # target jobs per replica
