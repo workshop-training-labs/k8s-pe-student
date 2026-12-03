@@ -471,6 +471,8 @@ kubectl config set-context oke --namespace=student$NN
 kubectl config get-contexts
 ```
 
+Look inside: `kubectl config view --minify` shows the `server`, your namespace and, under `users`, an `exec` section that runs `oci ce cluster generate-token`. There's no password in the file: each `kubectl` call gets a fresh short-lived token from your API key, which is why the file is useless on another machine.
+
 **8.4 What you may do there.**
 
 ```bash
