@@ -53,6 +53,12 @@ def test_redis_down_fails_fast(client):
     assert c.get("/api/info").json()["hits"] is None
     assert time.monotonic() - t < 1.0
 
+def test_api_info_delay(client):
+    c, m, g = client
+    t = time.monotonic(); assert c.get("/api/info?delay=0.3").status_code == 200
+    assert time.monotonic() - t >= 0.3
+    t = time.monotonic(); c.get("/api/info"); assert time.monotonic() - t < 0.3
+
 def test_missing_greeting_file(client, monkeypatch):
     c, m, g = client
     g.unlink()

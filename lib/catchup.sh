@@ -28,10 +28,10 @@ cu_web_image() {          # M2 Exercises 1.2 and 1.5: localhost/web:<tag> built 
   local tag="${1:-1.0}"
   # an image built before 4 Dec 2026 lacks the M3 teaching hooks (/chaos/*) or the
   # Redis fail-fast fix (NoBackoff: without it every request waits ~3.4 s when Redis is missing)
-  # or /app/VERSION (before it, a cached build of 1.1 was identical to 1.0)
+  # or /app/VERSION (before it, a cached build of 1.1 was identical to 1.0), or ?delay= (M10)
   if podman image exists "localhost/web:$tag" && \
      ! podman run --rm --entrypoint sh "localhost/web:$tag" -c \
-         "grep -q NoBackoff /app/app/main.py && [ \"\$(cat /app/VERSION)\" = '$tag' ]" 2>/dev/null; then
+         "grep -q NoBackoff /app/app/main.py && grep -q 'delay: float' /app/app/main.py && [ \"\$(cat /app/VERSION)\" = '$tag' ]" 2>/dev/null; then
     say "localhost/web:$tag is from an older course version - rebuilding it"
     podman rmi -f "localhost/web:$tag" >/dev/null
   fi
