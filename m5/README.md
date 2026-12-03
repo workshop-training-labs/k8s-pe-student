@@ -249,7 +249,7 @@ kubectl rollout status deploy/web
 kubectl rollout history deploy/web
 ```
 
-**Expected:** while paused, `get rs` still shows only the ReplicaSets you had. After `resume`, exactly one new ReplicaSet carries both changes, and `history` gains one revision, not two:
+**Expected:** while paused, `get rs` shows no new ReplicaSet. (One of the oldest may disappear: `revisionHistoryLimit: 5` keeps only five old ones.) After `resume`, exactly one new ReplicaSet carries both changes, and `history` gains one revision, not two:
 
 ```
 REVISION  CHANGE-CAUSE
