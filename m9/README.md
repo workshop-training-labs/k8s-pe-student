@@ -115,7 +115,7 @@ kubectl get endpointslices -l kubernetes.io/service-name=web \
   -o jsonpath='{range .items[0].endpoints[*]}{.targetRef.name} zone={.zone} hints={.hints.forZones[*].name}{"\n"}{end}'
 kubectl run t --rm -i --image=docker.io/curlimages/curl:latest --restart=Never \
   --overrides='{"spec":{"nodeName":"lab-worker2"}}' -- \
-  sh -c 'for i in $(seq 10); do curl -s web/api/info; echo; done' | grep -o '"pod":"[^"]*"' | sort | uniq -c
+  sh -c 'sleep 1; for i in $(seq 10); do curl -s web/api/info; echo; done' | grep -o '"pod":"[^"]*"' | sort | uniq -c
 ```
 
 **Expected:** `lab-worker` is `zone-a`, `lab-worker2` `zone-b`, `lab-worker3` `zone-c`. Each endpoint now has a hint equal to its own zone (`web-v1-…-xnr8x zone=zone-b hints=zone-b`, …). The client on `lab-worker2` (zone-b) sends all 10 requests to the one Pod in zone-b:
@@ -132,29 +132,49 @@ kubectl patch svc web --type=json -p '[{"op":"remove","path":"/spec/trafficDistr
 
 ## Exercise 2: NodePort and externalTrafficPolicy (3.1)
 
+A NodePort opens the same port on **every** node. To see which node answers, you send requests to one node's IP from outside all nodes: `podman unshare --rootless-netns` runs a command inside Podman's network, where the kind nodes are plain IP addresses.
+
 ```bash
 cat 04-nodeport.yaml
 kubectl apply -f 04-nodeport.yaml
-for i in 1 2 3 4 5 6; do curl -s localhost:30090/api/info | jq -r '"\(.pod) on \(.node)"'; done
+kubectl get nodes -o wide                         # INTERNAL-IP: each node's address
+CP=$(kubectl get node lab-control-plane -o jsonpath='{.status.addresses[?(@.type=="InternalIP")].address}')
+W2=$(kubectl get node lab-worker2 -o jsonpath='{.status.addresses[?(@.type=="InternalIP")].address}')
+echo "control-plane $CP, lab-worker2 $W2"
+for i in 1 2 3 4; do podman unshare --rootless-netns curl -s http://$CP:30090/api/info | jq -r '"\(.pod) on \(.node)"'; done
+```
+
+**Expected:** with `externalTrafficPolicy: Cluster` (the default) the control-plane node runs no web Pod, yet it answers: it forwards each request to a v1 Pod on another node.
+
+```
+web-v1-64976bd46-f6p2s on lab-worker
+web-v1-64976bd46-v6f5g on lab-worker3
+web-v1-64976bd46-v6f5g on lab-worker3
+web-v1-64976bd46-f6p2s on lab-worker
+```
+
+Now only nodes with a local Pod may answer:
+
+```bash
 kubectl patch svc web-np -p '{"spec":{"externalTrafficPolicy":"Local"}}'
-for i in 1 2 3; do curl -s --max-time 2 -o /dev/null -w '%{http_code} after %{time_total}s\n' localhost:30090/api/info; done
+podman unshare --rootless-netns curl -s --max-time 2 -o /dev/null -w 'control-plane: %{http_code} after %{time_total}s\n' http://$CP:30090/api/info
+for i in 1 2 3; do podman unshare --rootless-netns curl -s http://$W2:30090/api/info | jq -r '"\(.pod) on \(.node)"'; done
+curl -s -o /dev/null -w 'localhost: %{http_code}\n' localhost:30090/api/info
 ```
 
-**Expected:** with `Cluster` (the default) the answers come from v1 Pods on any worker:
+**Expected:**
 
 ```
-web-v1-5fd97fc9b8-xnr8x on lab-worker2
-web-v1-5fd97fc9b8-cbfpn on lab-worker
-...
+control-plane: 000 after 2.000867s
+web-v1-64976bd46-g8pld on lab-worker2
+web-v1-64976bd46-g8pld on lab-worker2
+web-v1-64976bd46-g8pld on lab-worker2
+localhost: 200
 ```
 
-kind maps port 30090 on the VM to the **control-plane** node, which runs no web Pod. With `Cluster` that node forwards the packet to a Pod on another node, with SNAT, so the Pod sees the node's IP, not yours. With `Local`, a node only sends to Pods on itself, and the control-plane has none, so every request times out:
+The control-plane node drops the request (no local Pod), and lab-worker2 only ever uses its own Pod: no second hop. The last line still works because Podman's port forwarder connects to the node **from the node's own address**, and kube-proxy always sends node-local traffic cluster-wide, whatever the policy.
 
-```
-000 after 2.001s
-```
-
-**Why it matters:** `externalTrafficPolicy: Local` keeps the client's source IP and avoids a second hop, but only nodes with a ready Pod may answer. A cloud load balancer handles this with a health check on each node: Exercise 4 shows it on OKE.
+**Why it matters:** `Local` avoids the second hop and, on a cloud load balancer, keeps the client's source IP (with `Cluster` the forwarding node replaces it with its own). The price: a node without a ready Pod must not get traffic. Cloud load balancers handle that with a health check on every node, which Exercise 4 shows on OKE. (kind on rootless Podman doesn't show the source-IP difference: the Pods see Podman's gateway either way.)
 
 ```bash
 kubectl delete -f 04-nodeport.yaml
@@ -315,7 +335,7 @@ curl -s https://ifconfig.me; echo                                   # your VM's 
 kubectl --context oke logs -l app=web --tail=50 | grep 'GET /api/info' | tail -3
 ```
 
-**Expected:** the access log lines start with your VM's public IP, for example `INFO: 129.225.85.231:43982 - "GET /api/info HTTP/1.1" 200 OK`. With `Local`, neither the NLB nor kube-proxy replaced the source address. Compare Exercise 2, where `Cluster` hid it behind SNAT.
+**Expected:** the access log lines start with your VM's public IP, for example `INFO: 129.225.85.231:43982 - "GET /api/info HTTP/1.1" 200 OK`. With `Local`, neither the NLB nor kube-proxy replaced the source address. With `Cluster`, the node that received the packet would forward it with its own address as the source (SNAT), and your IP would be lost.
 
 **4.4 Clean up OKE.**
 
