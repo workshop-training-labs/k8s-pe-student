@@ -37,7 +37,9 @@ cu_web_image() {          # M2 Exercises 1.2 and 1.5: localhost/web:<tag> built 
       || { tail -20 /tmp/web-build.log; return 1; }
   fi
   local id; id=$(podman image inspect --format '{{.Id}}' "localhost/web:$tag" | cut -c1-13)
-  if podman exec lab-worker crictl images 2>/dev/null | grep -qE "localhost/web +$tag +$id"; then
+  # (read crictl's output first: 'crictl | grep -q' fails under pipefail when grep exits early)
+  local inkind; inkind=$(podman exec lab-worker crictl images 2>/dev/null || true)
+  if grep -qE "localhost/web +$tag +$id" <<<"$inkind"; then
     say "localhost/web:$tag already in kind"
   else
     say "loading localhost/web:$tag into kind"
