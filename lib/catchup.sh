@@ -33,7 +33,8 @@ cu_web_image() {          # M2 Exercises 1.2 and 1.5: localhost/web:<tag> built 
   fi
   if ! podman image exists "localhost/web:$tag"; then
     say "building localhost/web:$tag"
-    podman build -q -t "localhost/web:$tag" --build-arg VERSION="$tag" "$COURSE/app/web" >/dev/null
+    podman build -q -t "localhost/web:$tag" --build-arg VERSION="$tag" "$COURSE/app/web" >/tmp/web-build.log 2>&1 \
+      || { tail -20 /tmp/web-build.log; return 1; }
   fi
   local id; id=$(podman image inspect --format '{{.Id}}' "localhost/web:$tag" | cut -c1-13)
   if podman exec lab-worker crictl images 2>/dev/null | grep -qE "localhost/web +$tag +$id"; then
@@ -41,8 +42,8 @@ cu_web_image() {          # M2 Exercises 1.2 and 1.5: localhost/web:<tag> built 
   else
     say "loading localhost/web:$tag into kind"
     rm -f "/tmp/web-$tag.tar"
-    podman save "localhost/web:$tag" -o "/tmp/web-$tag.tar"
-    kind load image-archive "/tmp/web-$tag.tar" --name lab >/dev/null
+    podman save -q "localhost/web:$tag" -o "/tmp/web-$tag.tar"
+    kind load image-archive "/tmp/web-$tag.tar" --name lab >/dev/null 2>&1
     rm -f "/tmp/web-$tag.tar"
   fi
 }
