@@ -1,0 +1,16 @@
+# M6 Ex 7 - a high-priority Pod that needs 50% of lab-worker3's CPU (HIGH_CPU, replaced by the guide).
+# Apply it only after both 'low' Pods run.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: high
+  labels: {course: k8s-pe}
+spec:
+  priorityClassName: lab-high
+  nodeSelector: {kubernetes.io/hostname: lab-worker3}
+  containers:
+  - name: pause
+    image: docker.io/library/busybox:latest
+    imagePullPolicy: IfNotPresent
+    command: ["sleep", "infinity"]
+    resources: {requests: {cpu: HIGH_CPU}}

@@ -21,7 +21,7 @@ spec:
         env:
         - name: NODE_NAME
           valueFrom: {fieldRef: {fieldPath: spec.nodeName}}
-        command: ["sh", "-c", "while true; do echo \"$(date +%T) agent v1 on $NODE_NAME: $(cat /host/proc/loadavg)\"; sleep 15; done"]
+        command: ["sh", "-c", "while true; do echo \"$(date +%T) agent ${VERSION:-v1} on $NODE_NAME: $(cat /host/proc/loadavg)\"; sleep 15; done"]
         volumeMounts: [{name: proc, mountPath: /host/proc, readOnly: true}]
         resources: {requests: {cpu: 5m, memory: 8Mi}, limits: {memory: 32Mi}}
       volumes:

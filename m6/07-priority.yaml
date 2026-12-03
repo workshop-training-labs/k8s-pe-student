@@ -1,4 +1,5 @@
-# M6 Ex 7 - two priority classes. CPU_M is replaced by the guide with a share of lab-worker3's CPU.
+# M6 Ex 7 - two priority classes and a low-priority Deployment pinned to lab-worker3.
+# The guide replaces LOW_CPU with 40% of lab-worker3's allocatable CPU.
 apiVersion: scheduling.k8s.io/v1
 kind: PriorityClass
 metadata: {name: lab-low}
@@ -30,18 +31,3 @@ spec:
         imagePullPolicy: IfNotPresent
         command: ["sleep", "infinity"]
         resources: {requests: {cpu: LOW_CPU}}
----
-apiVersion: v1
-kind: Pod
-metadata:
-  name: high
-  labels: {course: k8s-pe}
-spec:
-  priorityClassName: lab-high
-  nodeSelector: {kubernetes.io/hostname: lab-worker3}
-  containers:
-  - name: pause
-    image: docker.io/library/busybox:latest
-    imagePullPolicy: IfNotPresent
-    command: ["sleep", "infinity"]
-    resources: {requests: {cpu: HIGH_CPU}}
