@@ -1,0 +1,82 @@
+# M9 - two versions of the web tier side by side (for Services and Gateway routing).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web-v1
+  labels: {app: web, version: v1, course: k8s-pe}
+spec:
+  replicas: 3
+  selector: {matchLabels: {app: web, version: v1}}
+  template:
+    metadata: {labels: {app: web, version: v1}}
+    spec:
+      containers:
+      - name: web
+        image: localhost/web:1.0
+        imagePullPolicy: IfNotPresent
+        ports: [{name: http, containerPort: 8080}]
+        env:
+        - {name: APP_TITLE, value: "web v1"}
+        - {name: REDIS_PORT, value: "6379"}
+        - name: POD_NAME
+          valueFrom: {fieldRef: {fieldPath: metadata.name}}
+        - name: NODE_NAME
+          valueFrom: {fieldRef: {fieldPath: spec.nodeName}}
+        readinessProbe: {httpGet: {path: /healthz, port: http}, periodSeconds: 2}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web-v2
+  labels: {app: web, version: v2, course: k8s-pe}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: web, version: v2}}
+  template:
+    metadata: {labels: {app: web, version: v2}}
+    spec:
+      containers:
+      - name: web
+        image: localhost/web:1.1
+        imagePullPolicy: IfNotPresent
+        ports: [{name: http, containerPort: 8080}]
+        env:
+        - {name: APP_TITLE, value: "web v2"}
+        - {name: APP_COLOR, value: "#0D9488"}
+        - {name: REDIS_PORT, value: "6379"}
+        - name: POD_NAME
+          valueFrom: {fieldRef: {fieldPath: metadata.name}}
+        - name: NODE_NAME
+          valueFrom: {fieldRef: {fieldPath: spec.nodeName}}
+        readinessProbe: {httpGet: {path: /healthz, port: http}, periodSeconds: 2}
+---
+# all versions
+apiVersion: v1
+kind: Service
+metadata: {name: web, labels: {course: k8s-pe}}
+spec:
+  selector: {app: web}
+  ports: [{name: http, port: 80, targetPort: http}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: web-v1, labels: {course: k8s-pe}}
+spec:
+  selector: {app: web, version: v1}
+  ports: [{name: http, port: 80, targetPort: http}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: web-v2, labels: {course: k8s-pe}}
+spec:
+  selector: {app: web, version: v2}
+  ports: [{name: http, port: 80, targetPort: http}]
+---
+# headless: DNS returns every Pod IP, no virtual IP, no kube-proxy
+apiVersion: v1
+kind: Service
+metadata: {name: web-headless, labels: {course: k8s-pe}}
+spec:
+  clusterIP: None
+  selector: {app: web}
+  ports: [{name: http, port: 8080, targetPort: http}]
