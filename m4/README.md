@@ -364,7 +364,7 @@ podman run --rm localhost/web:1.0 id
 ```
 restricted-v2
 uid=1001230000(1001230000) gid=0(root) groups=0(root),1001230000
-uid=10001 gid=0(root) groups=0(root)
+uid=10001(10001) gid=0(root) groups=0(root)
 ```
 
 The image says `USER 10001`, yet OpenShift ran it as `1001230000`, a UID from your project's range. The **restricted-v2 SecurityContextConstraint** (SCC) forces a random non-root UID, drops all capabilities and blocks privilege escalation, for every Pod, by default. Our image works because it owns nothing and only needs to read its files. Many public images assume root:
