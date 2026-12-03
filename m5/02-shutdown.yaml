@@ -1,0 +1,37 @@
+# M5 Ex 2 - two Pods that differ only in how PID 1 handles SIGTERM.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: polite
+  labels: {app: shutdown-demo, course: k8s-pe}
+spec:
+  terminationGracePeriodSeconds: 20
+  containers:
+  - name: main
+    image: docker.io/library/busybox:latest
+    imagePullPolicy: IfNotPresent
+    command: ["sh", "-c"]
+    args:
+    - |
+      trap 'echo "$(date +%T) SIGTERM received, finishing work"; sleep 3; echo "$(date +%T) bye"; exit 0' TERM
+      echo "$(date +%T) started"
+      while true; do sleep 1; done
+    lifecycle:
+      preStop:
+        exec:
+          command: ["sh", "-c", "echo \"$(date +%T) preStop hook\" > /proc/1/fd/1; sleep 2"]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: deaf
+  labels: {app: shutdown-demo, course: k8s-pe}
+spec:
+  terminationGracePeriodSeconds: 20
+  containers:
+  - name: main
+    image: docker.io/library/busybox:latest
+    imagePullPolicy: IfNotPresent
+    # PID 1 has no SIGTERM handler: the kernel doesn't deliver default-action
+    # signals to PID 1, so it only stops when the kubelet sends SIGKILL.
+    command: ["sh", "-c", "echo \"$(date +%T) started\"; while true; do sleep 1; done"]

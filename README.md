@@ -10,6 +10,7 @@ Everything you need for the hands-on labs. It is already on your lab VM in `~/la
 | 1 | M2 · Images, Pods, Deployments, Services and configuration | [m2/README.md](m2/README.md) |
 | 1 | M3 · Probes, requests and limits, QoS, namespaces and quotas | [m3/README.md](m3/README.md) |
 | 1 | M4 · Distributions: OKE, OCNE and OpenShift basics | [m4/README.md](m4/README.md) |
+| 2 | M5 · Pod lifecycle, rollouts, disruption budgets and labels | [m5/README.md](m5/README.md) |
 
 More modules are added here as the course goes on. Each module ends with a clean-up step and starts from a small baseline: a running cluster, Metrics Server and the `localhost/web` image. If you fall behind, `lab start mN` brings you to the start of module N.
 
@@ -40,5 +41,6 @@ lab start m3  catch up to the start of a module, only if you're behind
 | `m2/oke/` | M2 | The web Deployment for the shared OKE cluster (image from OCIR) |
 | `m3/` | M3 | The lab guide, the web tier with each probe added in turn, QoS/memory/CPU demo Pods, the team-a quota and the break-fix; `setup.sh` (catch-up) |
 | `m4/` | M4 | The lab guide (kind vs OKE, OKE from the OCI side, OCNE, OpenShift on the Developer Sandbox) and the "it works on kind" break-fix |
+| `m5/` | M5 | The lab guide, the web tier with rollout settings, polite/deaf shutdown Pods, a crash loop, the PDB; `setup.sh` (catch-up) |
 | `lib/` | M3 onwards | `catchup.sh`: shared functions for the `mN/setup.sh` catch-up scripts |
 | `app/web/` | M2 onwards | The demo web tier (FastAPI + Redis) and its `Containerfile`; M3 adds the teaching hooks (`STARTUP_DELAY`, `/chaos/*`) |
