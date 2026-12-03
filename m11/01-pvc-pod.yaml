@@ -1,0 +1,23 @@
+# M11 Ex 2 - a claim on the default StorageClass and a Pod that writes to it.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: data, labels: {course: k8s-pe}}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 1Gi}}
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: writer, labels: {app: writer, course: k8s-pe}}
+spec:
+  containers:
+  - name: main
+    image: docker.io/library/busybox:latest
+    command: ["sh", "-c", "echo \"$(date +%T) written by $(hostname) on $NODE\" >> /data/log.txt; tail -f /dev/null"]
+    env:
+    - name: NODE
+      valueFrom: {fieldRef: {fieldPath: spec.nodeName}}
+    volumeMounts: [{name: data, mountPath: /data}]
+  volumes:
+  - name: data
+    persistentVolumeClaim: {claimName: data}

@@ -1,0 +1,21 @@
+# M11 break-fix
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: fastdata, labels: {course: k8s-pe}}
+spec:
+  storageClassName: fast-ssd
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 1Gi}}
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: fastapp, labels: {course: k8s-pe}}
+spec:
+  containers:
+  - name: main
+    image: docker.io/library/busybox:latest
+    command: ["sh", "-c", "date > /data/started; sleep infinity"]
+    volumeMounts: [{name: d, mountPath: /data}]
+  volumes:
+  - name: d
+    persistentVolumeClaim: {claimName: fastdata}

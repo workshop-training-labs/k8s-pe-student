@@ -1,0 +1,42 @@
+# M11 Ex 4 - a 2-replica PostgreSQL StatefulSet (two INDEPENDENT databases: no replication
+# here; the point is identity and storage, not HA). Password from the Secret 'pg'.
+apiVersion: v1
+kind: Service
+metadata: {name: pg, labels: {app: pg, course: k8s-pe}}
+spec:
+  clusterIP: None                  # headless: pg-0.pg, pg-1.pg
+  selector: {app: pg}
+  ports: [{name: pg, port: 5432}]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: pg, labels: {app: pg, course: k8s-pe}}
+spec:
+  serviceName: pg
+  replicas: 2
+  selector: {matchLabels: {app: pg}}
+  persistentVolumeClaimRetentionPolicy:
+    whenScaled: Retain
+    whenDeleted: Retain
+  template:
+    metadata: {labels: {app: pg}}
+    spec:
+      terminationGracePeriodSeconds: 20
+      containers:
+      - name: postgres
+        image: docker.io/library/postgres:16
+        ports: [{name: pg, containerPort: 5432}]
+        env:
+        - name: POSTGRES_PASSWORD
+          valueFrom: {secretKeyRef: {name: pg, key: password}}
+        - {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
+        readinessProbe:
+          exec: {command: ["pg_isready", "-U", "postgres"]}
+          periodSeconds: 3
+        volumeMounts: [{name: data, mountPath: /var/lib/postgresql/data}]
+        resources: {requests: {cpu: 50m, memory: 128Mi}, limits: {memory: 512Mi}}
+  volumeClaimTemplates:
+  - metadata: {name: data}
+    spec:
+      accessModes: [ReadWriteOnce]
+      resources: {requests: {storage: 1Gi}}
