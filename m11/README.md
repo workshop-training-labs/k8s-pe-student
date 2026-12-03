@@ -199,6 +199,7 @@ kubectl exec pg-0 -- psql -U postgres -tc "SELECT t FROM notes;"
 
 ```bash
 kubectl scale sts pg --replicas=1
+kubectl wait --for=delete pod/pg-1 --timeout=60s     # about 20 s: PostgreSQL shuts down cleanly
 kubectl get pods -l app=pg; kubectl get pvc
 kubectl scale sts pg --replicas=2 && kubectl rollout status sts/pg
 kubectl get pod pg-1 -o jsonpath='{.spec.volumes[0].persistentVolumeClaim.claimName}{"\n"}'
