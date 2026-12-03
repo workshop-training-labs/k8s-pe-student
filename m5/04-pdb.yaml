@@ -1,0 +1,10 @@
+# M5 Ex 4 - keep at least 2 web Pods available during voluntary disruptions (drain, upgrades).
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: web
+  labels: {app: web, course: k8s-pe}
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels: {app: web}
