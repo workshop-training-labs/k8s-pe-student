@@ -1,0 +1,21 @@
+# M3 Ex 3.2 - a Deployment with NO resources section. The LimitRange fills it in,
+# and the quota counts every Pod.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: team-a
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: web}
+  template:
+    metadata:
+      labels: {app: web}
+    spec:
+      containers:
+      - name: web
+        image: localhost/web:1.0
+        imagePullPolicy: IfNotPresent
+        ports:
+        - {name: http, containerPort: 8080}

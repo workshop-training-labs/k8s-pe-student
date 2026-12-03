@@ -1,0 +1,17 @@
+# M3 Ex 2.4 - a CPU limit of 200m (a fifth of one CPU). POST /chaos/burn asks
+# for a whole CPU; the kernel's CFS quota throttles it instead of killing it.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: cpu-demo
+spec:
+  containers:
+  - name: web
+    image: localhost/web:1.0
+    imagePullPolicy: IfNotPresent
+    readinessProbe:               # Ready = listening (kubectl wait and port-forward rely on it)
+      httpGet: {path: /healthz, port: 8080}
+      periodSeconds: 2
+    resources:
+      requests: {cpu: 100m, memory: 128Mi}
+      limits:   {cpu: 200m, memory: 256Mi}

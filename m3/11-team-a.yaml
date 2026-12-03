@@ -1,0 +1,33 @@
+# M3 Ex 3.1 - a team namespace with guard rails: a ResourceQuota caps the total,
+# a LimitRange fills in defaults (and caps single containers).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: team-a
+  labels: {team: a}
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: team-a-quota
+  namespace: team-a
+spec:
+  hard:
+    pods: "6"
+    requests.cpu: "1"
+    requests.memory: 1Gi
+    limits.cpu: "2"
+    limits.memory: 2Gi
+    services.nodeports: "0"       # no NodePorts: the host ports belong to the platform team
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: team-a-defaults
+  namespace: team-a
+spec:
+  limits:
+  - type: Container
+    defaultRequest: {cpu: 100m, memory: 96Mi}   # used when a container sets no request
+    default:        {cpu: 250m, memory: 192Mi}  # used when a container sets no limit
+    max:            {cpu: "1",  memory: 512Mi}  # no single container above this

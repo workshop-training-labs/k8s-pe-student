@@ -1,0 +1,55 @@
+# M3 break-fix - the 'shop' team says: "our app is deployed but nobody can reach it".
+# Find every reason using only kubectl get / describe / events / logs. Don't read
+# this file for answers: treat it as a black box the way you would in production.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: shop
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: shop-quota
+  namespace: shop
+spec:
+  hard:
+    pods: "2"
+    requests.memory: 512Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shop
+  namespace: shop
+spec:
+  replicas: 3
+  selector:
+    matchLabels: {app: shop}
+  template:
+    metadata:
+      labels: {app: shop}
+    spec:
+      containers:
+      - name: web
+        image: localhost/web:1.0
+        imagePullPolicy: IfNotPresent
+        ports:
+        - {name: http, containerPort: 8080}
+        env:
+        - {name: APP_TITLE, value: "Shop"}
+        resources:
+          requests: {cpu: 50m, memory: 32Mi}
+          limits:   {memory: 32Mi}
+        readinessProbe:
+          httpGet: {path: /healthz, port: 8000}
+          periodSeconds: 3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: shop
+  namespace: shop
+spec:
+  selector: {app: shop}
+  ports:
+  - {port: 80, targetPort: http}

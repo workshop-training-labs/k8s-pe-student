@@ -47,3 +47,19 @@ def test_missing_greeting_file(client, monkeypatch):
     c, m, g = client
     g.unlink()
     assert c.get("/api/info").json()["greeting"] == "(no greeting file mounted)"
+
+def test_chaos_liveness_breaks_healthz_only(client):
+    c, m, g = client
+    assert c.post("/chaos/liveness").json()["healthz"] == 500
+    r = c.get("/healthz")
+    assert r.status_code == 500 and r.json()["status"] == "broken"
+    assert c.get("/readyz").status_code == 200          # readiness is a separate question
+
+def test_chaos_alloc_holds_memory(client):
+    c, m, g = client
+    assert c.post("/chaos/alloc?mb=2").json()["held_mib"] == 2
+    assert c.post("/chaos/alloc?mb=3").json()["held_mib"] == 5
+
+def test_chaos_burn_returns_at_once(client):
+    c, m, g = client
+    assert c.post("/chaos/burn?seconds=1").json()["burning_seconds"] == 1
