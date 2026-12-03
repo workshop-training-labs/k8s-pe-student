@@ -1,0 +1,27 @@
+# M6 Ex 1 - node affinity: required zone-a or zone-b, preferred zone-b.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: affine
+  labels: {course: k8s-pe}
+spec:
+  replicas: 4
+  selector: {matchLabels: {app: affine}}
+  template:
+    metadata: {labels: {app: affine}}
+    spec:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - {key: topology.kubernetes.io/zone, operator: In, values: [zone-a, zone-b]}
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 80
+            preference:
+              matchExpressions:
+              - {key: topology.kubernetes.io/zone, operator: In, values: [zone-b]}
+      containers:
+      - name: nginx
+        image: docker.io/library/nginx:stable
+        resources: {requests: {cpu: 10m, memory: 16Mi}}

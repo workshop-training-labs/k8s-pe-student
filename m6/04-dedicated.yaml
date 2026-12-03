@@ -1,0 +1,23 @@
+# M6 Ex 4 - a workload that both tolerates the 'dedicated=batch' taint and
+# requires the matching label: tolerations allow, affinity attracts.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: batch
+  labels: {course: k8s-pe}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: batch}}
+  template:
+    metadata: {labels: {app: batch}}
+    spec:
+      tolerations:
+      - {key: dedicated, operator: Equal, value: batch, effect: NoSchedule}
+      nodeSelector:
+        dedicated: batch
+      containers:
+      - name: worker
+        image: docker.io/library/busybox:latest
+        imagePullPolicy: IfNotPresent
+        command: ["sh", "-c", "while true; do echo working on $(hostname); sleep 30; done"]
+        resources: {requests: {cpu: 10m, memory: 16Mi}}
