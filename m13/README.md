@@ -203,7 +203,7 @@ sleep 20; kubectl get secret redis-auth -o jsonpath='{.data.REDIS_PASSWORD}' | b
 kubectl delete secret redis-auth; sleep 20; kubectl get secret redis-auth
 ```
 
-**Expected:** `rotated-<number>` (it arrived after 12 seconds, within the 15 s `refreshInterval`), then `secret "redis-auth" deleted` and the Secret listed again with age `0s`: ESO recreated it at once. Remember M2 6.5: Pods that read the password from env still need a restart. Tools like Reloader, or Argo CD (Day 5), automate that.
+**Expected:** `rotated-<number>` (it arrived after 12 seconds, within the 15 s `refreshInterval`), then `secret "redis-auth" deleted` and the Secret listed again: ESO recreated it within a second (after the `sleep` its age shows about 20 s). Remember M2 6.5: Pods that read the password from env still need a restart. Tools like Reloader, or Argo CD (Day 5), automate that.
 
 ## Exercise 4: OCI Vault with workload identity on OKE (4.2)
 
