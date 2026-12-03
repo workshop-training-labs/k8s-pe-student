@@ -84,7 +84,9 @@ kubectl --token=$TOKEN auth whoami | head -2
 ```
 {
   "sub": "system:serviceaccount:team-a:deployer",
-  "aud": ["https://kubernetes.default.svc.cluster.local"],
+  "aud": [
+    "https://kubernetes.default.svc.cluster.local"
+  ],
   "exp": "2026-12-04T00:36:47Z"
 }
 ATTRIBUTE   VALUE
