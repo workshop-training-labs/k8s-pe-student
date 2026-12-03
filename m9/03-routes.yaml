@@ -1,0 +1,22 @@
+# M9 Ex 3 - routing: /v2/* and the header x-version: v2 go to v2; everything else 90/10 v1/v2.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: {name: web, namespace: default}
+spec:
+  parentRefs: [{name: shop}]
+  hostnames: ["shop.lab"]
+  rules:
+  - matches:
+    - headers: [{name: x-version, value: v2}]
+    backendRefs: [{name: web-v2, port: 80}]
+  - matches:
+    - path: {type: PathPrefix, value: /v2}
+    filters:
+    - type: URLRewrite
+      urlRewrite: {path: {type: ReplacePrefixMatch, replacePrefixMatch: /}}
+    backendRefs: [{name: web-v2, port: 80}]
+  - matches:
+    - path: {type: PathPrefix, value: /}
+    backendRefs:
+    - {name: web-v1, port: 80, weight: 90}
+    - {name: web-v2, port: 80, weight: 10}

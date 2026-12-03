@@ -1,0 +1,9 @@
+# M9 Ex 2 - web-v1 on NodePort 30090 (kind maps 30090 from the control-plane node to the VM).
+apiVersion: v1
+kind: Service
+metadata: {name: web-np, labels: {course: k8s-pe}}
+spec:
+  type: NodePort
+  externalTrafficPolicy: Cluster
+  selector: {app: web, version: v1}
+  ports: [{name: http, port: 80, targetPort: 8080, nodePort: 30090}]
