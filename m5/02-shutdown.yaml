@@ -9,6 +9,7 @@ spec:
   containers:
   - name: main
     image: docker.io/library/busybox:latest
+    imagePullPolicy: IfNotPresent
     command: ["sh", "-c"]
     args:
     - |
@@ -30,6 +31,7 @@ spec:
   containers:
   - name: main
     image: docker.io/library/busybox:latest
+    imagePullPolicy: IfNotPresent
     # PID 1 has no SIGTERM handler: the kernel doesn't deliver default-action
     # signals to PID 1, so it only stops when the kubelet sends SIGKILL.
     command: ["sh", "-c", "echo \"$(date +%T) started\"; while true; do sleep 1; done"]

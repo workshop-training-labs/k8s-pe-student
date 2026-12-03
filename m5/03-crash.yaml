@@ -9,4 +9,5 @@ spec:
   containers:
   - name: main
     image: docker.io/library/busybox:latest
+    imagePullPolicy: IfNotPresent
     command: ["sh", "-c", "echo \"$(date +%T) starting\"; sleep 2; echo 'config missing' >&2; exit 3"]
