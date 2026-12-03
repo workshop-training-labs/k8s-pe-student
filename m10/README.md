@@ -216,7 +216,7 @@ kubectl wait --for=condition=Ready pod/outsider
 kubectl exec outsider -- curl -s -o /dev/null -w '%{http_code}\n' web.mesh/api/info
 $C curl -s -o /dev/null -w '%{http_code}\n' -X POST web/api/info
 kubectl apply -f 04-security.yaml
-sleep 5
+sleep 10                            # the policies need a few seconds to reach every proxy
 kubectl exec outsider -- curl -s -o /dev/null -w '%{http_code}\n' --max-time 3 web.mesh/api/info
 $C curl -s -o /dev/null -w '%{http_code}\n' web/api/info
 $C curl -s -X POST web/api/info; echo
