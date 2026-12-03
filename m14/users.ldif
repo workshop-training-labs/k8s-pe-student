@@ -1,0 +1,40 @@
+# M14 Ex 1 - two groups and three people. Passwords are set by the guide (ldappasswd).
+dn: ou=people,dc=shop,dc=lab
+objectClass: organizationalUnit
+ou: people
+
+dn: ou=groups,dc=shop,dc=lab
+objectClass: organizationalUnit
+ou: groups
+
+dn: uid=alice,ou=people,dc=shop,dc=lab
+objectClass: inetOrgPerson
+uid: alice
+cn: Alice Admin
+sn: Admin
+mail: alice@shop.lab
+
+dn: uid=bob,ou=people,dc=shop,dc=lab
+objectClass: inetOrgPerson
+uid: bob
+cn: Bob Buyer
+sn: Buyer
+mail: bob@shop.lab
+
+dn: uid=carol,ou=people,dc=shop,dc=lab
+objectClass: inetOrgPerson
+uid: carol
+cn: Carol Clerk
+sn: Clerk
+mail: carol@shop.lab
+
+dn: cn=shop-admins,ou=groups,dc=shop,dc=lab
+objectClass: groupOfNames
+cn: shop-admins
+member: uid=alice,ou=people,dc=shop,dc=lab
+
+dn: cn=shop-staff,ou=groups,dc=shop,dc=lab
+objectClass: groupOfNames
+cn: shop-staff
+member: uid=alice,ou=people,dc=shop,dc=lab
+member: uid=carol,ou=people,dc=shop,dc=lab
