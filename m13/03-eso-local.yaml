@@ -1,9 +1,5 @@
 # M13 Ex 3 - External Secrets on kind. The "secret manager" here is a separate namespace,
-# vault-sim, read through ESO's Kubernetes provider: the same objects as with OCI Vault (Ex 4).
-apiVersion: v1
-kind: Namespace
-metadata: {name: vault-sim, labels: {course: k8s-pe}}
----
+# vault-sim (created in the guide), read through ESO's Kubernetes provider: the same objects as with OCI Vault (Ex 4).
 apiVersion: v1
 kind: ServiceAccount
 metadata: {name: eso-reader, namespace: default}
