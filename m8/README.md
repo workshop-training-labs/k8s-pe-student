@@ -14,6 +14,7 @@ Outline topic 2.10. You install KEDA from the pre-pulled chart, scale a queue wo
 
 ```bash
 lab status
+lab images m8                      # load this module's pre-pulled images into kind (1-3 min)
 kubectl get ns keda 2>/dev/null || echo "no keda yet"
 cp -r ~/lab/course/m8 ~/lab/work/ && cd ~/lab/work/m8
 ```

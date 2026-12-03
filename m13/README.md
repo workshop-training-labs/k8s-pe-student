@@ -12,6 +12,7 @@ Outline topics 4.1 and 4.2. You build a small certificate authority with cert-ma
 
 ```bash
 lab status
+lab images m13                      # load this module's pre-pulled images into kind (1-3 min)
 ls ~/lab/charts/cert-manager-*.tgz ~/lab/charts/external-secrets-*.tgz
 cp -r ~/lab/course/m13 ~/lab/work/ && cd ~/lab/work/m13
 ```

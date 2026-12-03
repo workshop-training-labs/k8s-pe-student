@@ -14,6 +14,7 @@ Outline topics 3.3 to 3.5. You install Istio's control plane on kind, put the we
 
 ```bash
 lab status
+lab images m10                      # load this module's pre-pulled images into kind (1-3 min)
 istioctl version --remote=false
 kubectl get ns istio-system 2>/dev/null || echo "no Istio yet"
 cp -r ~/lab/course/m10 ~/lab/work/ && cd ~/lab/work/m10

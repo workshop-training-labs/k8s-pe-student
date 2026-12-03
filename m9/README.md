@@ -14,6 +14,7 @@ Outline topics 3.1 and 3.2. You look underneath a Service (EndpointSlices, kube-
 
 ```bash
 lab status
+lab images m9                      # load this module's pre-pulled images into kind (1-3 min)
 podman exec lab-worker crictl images | grep localhost/web     # 1.0 and 1.1
 kubectl config get-contexts                                   # kind-lab and oke
 cp -r ~/lab/course/m9 ~/lab/work/ && cd ~/lab/work/m9
