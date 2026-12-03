@@ -1,0 +1,33 @@
+# M4 break-fix - "it works on kind". This manifest runs on your kind cluster.
+# Apply it UNCHANGED to the shared OKE cluster and make it run there.
+# Rules: read the error messages; change the manifest (a copy), not the cluster.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: portable
+  namespace: m4
+  labels: {app: portable}
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: portable}
+  template:
+    metadata:
+      labels: {app: portable}
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: lab-worker
+      containers:
+      - name: web
+        image: localhost/web:1.0
+        imagePullPolicy: IfNotPresent
+        ports:
+        - {name: http, containerPort: 8080}
+        env:
+        - {name: APP_TITLE, value: "Portable"}
+        - {name: REDIS_HOST, value: redis}
+        - {name: REDIS_PORT, value: "6379"}
+        - name: POD_NAME
+          valueFrom: {fieldRef: {fieldPath: metadata.name}}
+        - name: NODE_NAME
+          valueFrom: {fieldRef: {fieldPath: spec.nodeName}}
