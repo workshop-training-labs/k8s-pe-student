@@ -1,0 +1,25 @@
+# M10 Ex 3 - subsets by version label, then 80/20 with a header override.
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata: {name: web, namespace: mesh}
+spec:
+  host: web.mesh.svc.cluster.local
+  subsets:
+  - {name: v1, labels: {version: v1}}
+  - {name: v2, labels: {version: v2}}
+---
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata: {name: web, namespace: mesh}
+spec:
+  hosts: [web.mesh.svc.cluster.local]
+  http:
+  - match:
+    - headers: {x-version: {exact: v2}}
+    route:
+    - destination: {host: web.mesh.svc.cluster.local, subset: v2}
+  - route:
+    - destination: {host: web.mesh.svc.cluster.local, subset: v1}
+      weight: 80
+    - destination: {host: web.mesh.svc.cluster.local, subset: v2}
+      weight: 20
