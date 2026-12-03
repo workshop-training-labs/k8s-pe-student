@@ -1,0 +1,24 @@
+# M13 Ex 1 - a lab certificate authority made by cert-manager itself:
+# self-signed issuer -> root CA certificate -> CA issuer that signs everything else.
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata: {name: selfsigned}
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata: {name: lab-root-ca, namespace: cert-manager}
+spec:
+  isCA: true
+  commonName: K8s PE Lab Root CA
+  secretName: lab-root-ca
+  duration: 87600h            # 10 years
+  privateKey: {algorithm: ECDSA, size: 256}
+  issuerRef: {name: selfsigned, kind: ClusterIssuer}
+---
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata: {name: lab-ca}
+spec:
+  ca: {secretName: lab-root-ca}     # ClusterIssuers read their Secret from the cert-manager namespace
