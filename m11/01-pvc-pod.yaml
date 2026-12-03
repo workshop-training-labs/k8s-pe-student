@@ -13,6 +13,7 @@ spec:
   containers:
   - name: main
     image: docker.io/library/busybox:latest
+    imagePullPolicy: IfNotPresent     # pre-loaded; ':latest' would otherwise pull every time
     command: ["sh", "-c", "echo \"$(date +%T) written by $(hostname) on $NODE\" >> /data/log.txt; tail -f /dev/null"]
     env:
     - name: NODE
