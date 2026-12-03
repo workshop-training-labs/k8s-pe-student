@@ -1,0 +1,28 @@
+# M6 Ex 5 - a node agent: one Pod per node, control plane included.
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: node-agent
+  labels: {course: k8s-pe}
+spec:
+  selector: {matchLabels: {app: node-agent}}
+  updateStrategy:
+    type: RollingUpdate
+    rollingUpdate: {maxUnavailable: 1}
+  template:
+    metadata: {labels: {app: node-agent}}
+    spec:
+      tolerations:
+      - {key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule}
+      containers:
+      - name: agent
+        image: docker.io/library/busybox:latest
+        env:
+        - name: NODE_NAME
+          valueFrom: {fieldRef: {fieldPath: spec.nodeName}}
+        command: ["sh", "-c", "while true; do echo \"$(date +%T) agent v1 on $NODE_NAME: $(cat /host/proc/loadavg)\"; sleep 15; done"]
+        volumeMounts: [{name: proc, mountPath: /host/proc, readOnly: true}]
+        resources: {requests: {cpu: 5m, memory: 8Mi}, limits: {memory: 32Mi}}
+      volumes:
+      - name: proc
+        hostPath: {path: /proc, type: Directory}

@@ -1,0 +1,26 @@
+# M6 Ex 3 - topology spread: even across zones (hard), even across nodes (soft).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: spread
+  labels: {course: k8s-pe}
+spec:
+  replicas: 6
+  selector: {matchLabels: {app: spread}}
+  template:
+    metadata: {labels: {app: spread}}
+    spec:
+      topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: topology.kubernetes.io/zone
+        whenUnsatisfiable: DoNotSchedule
+        labelSelector: {matchLabels: {app: spread}}
+        minDomains: 3
+      - maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: ScheduleAnyway
+        labelSelector: {matchLabels: {app: spread}}
+      containers:
+      - name: nginx
+        image: docker.io/library/nginx:stable
+        resources: {requests: {cpu: 10m, memory: 16Mi}}
