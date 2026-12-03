@@ -13,6 +13,7 @@ Everything you need for the hands-on labs. It is already on your lab VM in `~/la
 | 2 | M5 · Pod lifecycle, rollouts, disruption budgets and labels | [m5/README.md](m5/README.md) |
 | 2 | M6 · Scheduling: affinity, topology spread, taints, DaemonSets and static Pods | [m6/README.md](m6/README.md) |
 | 2 | M7 · Helm basics, the metrics pipeline and the Horizontal Pod Autoscaler | [m7/README.md](m7/README.md) |
+| 2 | M8 · Event-driven autoscaling with KEDA | [m8/README.md](m8/README.md) |
 
 More modules are added here as the course goes on. Each module ends with a clean-up step and starts from a small baseline: a running cluster, Metrics Server and the `localhost/web` image. If you fall behind, `lab start mN` brings you to the start of module N.
 
@@ -46,5 +47,6 @@ lab start m3  catch up to the start of a module, only if you're behind
 | `m5/` | M5 | The lab guide, the web tier with rollout settings, polite/deaf shutdown Pods, a crash loop, the PDB; `setup.sh` (catch-up) |
 | `m6/` | M6 | The lab guide, affinity and spread Deployments, a dedicated-node workload, a DaemonSet agent, a static Pod, priority classes |
 | `m7/` | M7 | The lab guide, the web tier sized for autoscaling, the HPA; `setup.sh` (catch-up) |
+| `m8/` | M8 | The lab guide, a Redis queue and worker, the queue and cron ScaledObjects |
 | `lib/` | M3 onwards | `catchup.sh`: shared functions for the `mN/setup.sh` catch-up scripts |
 | `app/web/` | M2 onwards | The demo web tier (FastAPI + Redis) and its `Containerfile`; M3 adds the teaching hooks (`STARTUP_DELAY`, `/chaos/*`) |

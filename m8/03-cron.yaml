@@ -1,0 +1,18 @@
+# M8 Ex 3 - scale on a schedule: 3 replicas during the next minutes (times set by the guide).
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: office-hours
+  labels: {course: k8s-pe}
+spec:
+  scaleTargetRef: {name: office}
+  minReplicaCount: 0
+  maxReplicaCount: 3
+  cooldownPeriod: 10
+  triggers:
+  - type: cron
+    metadata:
+      timezone: Asia/Kolkata
+      start: "START_CRON"
+      end: "END_CRON"
+      desiredReplicas: "3"
