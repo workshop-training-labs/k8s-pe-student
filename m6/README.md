@@ -287,10 +287,11 @@ kubectl logs -l app=node-agent --prefix --tail=1
 ```bash
 kubectl label node lab-worker lab-worker2 agent=yes
 kubectl patch ds node-agent -p '{"spec":{"template":{"spec":{"nodeSelector":{"agent":"yes"}}}}}'
-kubectl get pods -l app=node-agent -o wide
+kubectl rollout status ds/node-agent
+kubectl get pods -l app=node-agent -o wide       # again after 30 s if some are still Terminating
 ```
 
-**Expected:** after the rollout, only 2 agent Pods, on `lab-worker` and `lab-worker2`. The control-plane and `lab-worker3` Pods are removed, not moved.
+**Expected:** after the rollout, only 2 agent Pods, on `lab-worker` and `lab-worker2`. The control-plane and `lab-worker3` Pods are removed, not moved; they show `Terminating` for up to 30 seconds first (the same SIGTERM story as 5.1).
 
 **Why it matters:** log shippers (Fluent Bit, M17), CNI plugins (kindnet, flannel on OKE), kube-proxy, CSI node plugins and monitoring agents are DaemonSets. Their Pods are created by the DaemonSet controller with a node already chosen, then pass through the scheduler for the usual checks.
 
