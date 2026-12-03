@@ -1,12 +1,10 @@
 # M9 · Services deep dive and north-south traffic with Gateway API
 
-Outline topics 3.1 and 3.2. You look underneath a Service (EndpointSlices, kube-proxy rules, headless DNS, traffic policies), route traffic into kind with **Gateway API** (Envoy Gateway) including a 90/10 canary, then expose the web tier on OKE through a real **OCI Network Load Balancer**.
+Outline topics 3.1 and 3.2. You look underneath a Service (EndpointSlices, kube-proxy rules, headless DNS, zone-aware routing, traffic policies), route traffic into kind with **Gateway API** (Envoy Gateway) including a 90/10 canary, then expose the web tier on OKE through your own **OCI Network Load Balancer**.
 
 **Time:** about 2 hours (kind: 1 h 20 min; OKE: 40 min).
 
-**You need:** the baseline (kind cluster, `localhost/web:1.0` and `1.1` in kind; on OKE your namespace `student$NN`, OCIR repo `student$NN/web` and Secret `ocir-pull` from M2). Behind? `lab start m9`.
-
-> **DRAFT, not yet tested on a lab VM.** Blocks marked **Expected (draft)** describe what should happen; the test run replaces them with real output.
+**You need:** the baseline (kind cluster `lab`, `localhost/web:1.0` and `1.1` in kind; on OKE your namespace `student$NN`, OCIR repo `student$NN/web` and Secret `ocir-pull` from M2). Behind? `lab start m9`.
 
 ## Before you start
 
@@ -14,13 +12,13 @@ Outline topics 3.1 and 3.2. You look underneath a Service (EndpointSlices, kube-
 
 ```bash
 lab status
-lab images m9                      # load this module's pre-pulled images into kind (1-3 min)
-podman exec lab-worker crictl images | grep localhost/web     # 1.0 and 1.1
-kubectl config get-contexts                                   # kind-lab and oke
+lab start m9                       # makes sure localhost/web:1.0 and 1.1 are current and in kind
+podman images localhost/web        # 1.0 and 1.1 with different IMAGE IDs
+kubectl config get-contexts        # kind-lab (current) and oke
 cp -r ~/lab/course/m9 ~/lab/work/ && cd ~/lab/work/m9
 ```
 
-**Why Gateway API, not Ingress?** The community ingress-nginx controller was retired in March 2026: no more releases or security fixes. Kubernetes recommends Gateway API, which splits the job between roles (platform team: `GatewayClass` and `Gateway`; app teams: `HTTPRoute`) and expresses weights, header matches and rewrites in the API instead of controller-specific annotations. The same `HTTPRoute` works with Envoy Gateway, Istio (M10), and Oracle's documented Envoy Gateway setup on OKE.
+**Why Gateway API, not Ingress?** The community ingress-nginx controller was retired in March 2026: no more releases or security fixes. Kubernetes recommends Gateway API, which splits the job between roles (platform team: `GatewayClass` and `Gateway`; app teams: `HTTPRoute`) and expresses weights, header matches and rewrites in the API instead of controller-specific annotations. The same `HTTPRoute` works with Envoy Gateway, Istio (M10) and Oracle's documented Envoy Gateway setup on OKE.
 
 ## Exercise 1: What a Service really is (3.1)
 
@@ -31,72 +29,132 @@ kubectl apply -f 01-app.yaml
 kubectl rollout status deploy/web-v1 && kubectl rollout status deploy/web-v2
 kubectl get svc web web-v1 web-v2 web-headless
 kubectl get endpointslices -l kubernetes.io/service-name=web -o wide
+kubectl get pods -o wide
 ```
 
-**Expected (draft):** `web`, `web-v1` and `web-v2` get a ClusterIP from `10.96.0.0/16`; `web-headless` shows `CLUSTER-IP None`. The `web` EndpointSlice lists 5 Pod IPs (3 v1 + 2 v2) on port 8080.
+**Expected** (about 5 seconds):
 
-**1.2 Readiness decides membership.**
+```
+NAME           TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)    AGE
+web            ClusterIP   10.96.139.95    <none>        80/TCP     4s
+web-v1         ClusterIP   10.96.226.194   <none>        80/TCP     4s
+web-v2         ClusterIP   10.96.71.67     <none>        80/TCP     4s
+web-headless   ClusterIP   None            <none>        8080/TCP   4s
+NAME        ADDRESSTYPE   PORTS   ENDPOINTS                                         AGE
+web-t2vqh   IPv4          8080    10.244.1.74,10.244.3.96,10.244.3.97 + 2 more...   4s
+```
+
+`web` selects `app: web` and so gets all five Pods (3 v1 + 2 v2); `web-v1` and `web-v2` add the `version` label. The EndpointSlice holds Pod IPs on the **target** port 8080, not the Service port 80. `web-headless` has no ClusterIP at all.
+
+**1.2 Readiness decides membership.** Restart one v2 container and watch its endpoint:
 
 ```bash
-POD=$(kubectl get pod -l version=v2 -o name | head -1)
-kubectl exec $POD -- sh -c 'kill 1'; sleep 1
-kubectl get endpointslices -l kubernetes.io/service-name=web -o jsonpath='{range .items[0].endpoints[*]}{.targetRef.name} ready={.conditions.ready}{"\n"}{end}'
+POD=$(kubectl get pod -l version=v2 -o jsonpath='{.items[0].metadata.name}')
+kubectl exec $POD -- sh -c 'kill 1'
+for i in 1 2 3 4 5; do
+  kubectl get endpointslices -l kubernetes.io/service-name=web \
+    -o jsonpath='{range .items[0].endpoints[*]}{.targetRef.name} ready={.conditions.ready}{"\n"}{end}' | grep $POD
+  sleep 1
+done
 ```
 
-**Expected (draft):** for a few seconds the restarted Pod is listed with `ready=false` (and `serving`/`terminating` conditions), then `ready=true` again. kube-proxy only sends traffic to ready endpoints; the EndpointSlice keeps the others so controllers and meshes can see them.
+**Expected:**
+
+```
+web-v2-747f9d44f-n2k6z ready=false
+web-v2-747f9d44f-n2k6z ready=true
+web-v2-747f9d44f-n2k6z ready=true
+...
+```
+
+The container restarts within a second, and for that second the endpoint is `ready=false` (if you only see `true`, run it again: the window is short). kube-proxy sends traffic only to ready endpoints, but the EndpointSlice keeps listing the others, with `serving` and `terminating` conditions, so controllers and meshes can see them.
 
 **1.3 How kube-proxy implements the ClusterIP.**
 
 ```bash
-CIP=$(kubectl get svc web -o jsonpath='{.spec.clusterIP}'); echo $CIP
+kubectl get svc web -o jsonpath='{.spec.clusterIP}{"\n"}'
 kubectl -n kube-system get cm kube-proxy -o jsonpath='{.data.config\.conf}' | grep '^mode'
-podman exec lab-worker iptables-save -t nat | grep -E "KUBE-SVC.*default/web:http" | head -3
-podman exec lab-worker iptables-save -t nat | grep -A6 "^-A KUBE-SVC-.*default/web:http" | grep -o 'probability [0-9.]*' | head
+podman exec lab-worker iptables-save -t nat | grep '^-A KUBE-SVC.*default/web:http -> '
 ```
 
-**Expected (draft):** mode `iptables` (empty means the default, iptables). One `KUBE-SVC-…` chain for `default/web:http`, jumping to five `KUBE-SEP-…` chains with probabilities 0.2, 0.25, 0.33, 0.5 and (last) unconditional: that is how iptables picks one of five endpoints uniformly. Every node has the same rules: a ClusterIP is not an address any interface owns.
+**Expected:** `mode: iptables`, then five rules in one `KUBE-SVC-…` chain (shortened here):
 
-**Why it matters:** this is why `ping` to a ClusterIP fails while `curl` works, and why a Service with an empty EndpointSlice "rejects" connections immediately. kube-proxy can also run in `nftables` mode (GA since 1.33) or be replaced by eBPF (Cilium); the Service API stays the same.
+```
+-A KUBE-SVC-CDGG… "default/web:http -> 10.244.1.74:8080"  -m statistic --mode random --probability 0.20000000019 -j KUBE-SEP-SQ6L…
+-A KUBE-SVC-CDGG… "default/web:http -> 10.244.2.100:8080" -m statistic --mode random --probability 0.25000000000 -j KUBE-SEP-E4IJ…
+-A KUBE-SVC-CDGG… "default/web:http -> 10.244.2.99:8080"  -m statistic --mode random --probability 0.33333333349 -j KUBE-SEP-AFD2…
+-A KUBE-SVC-CDGG… "default/web:http -> 10.244.3.96:8080"  -m statistic --mode random --probability 0.50000000000 -j KUBE-SEP-MQQD…
+-A KUBE-SVC-CDGG… "default/web:http -> 10.244.3.97:8080"  -j KUBE-SEP-JHTY…
+```
+
+The rules are tried in order: 1/5 take the first, 1/4 of the rest the second, then 1/3, 1/2, and the last takes what's left. Every endpoint gets 20%. Each `KUBE-SEP-…` chain does the DNAT to one Pod IP. Every node has the same rules: a ClusterIP isn't an address any interface owns.
+
+**Why it matters:** this is why `ping` to a ClusterIP fails while `curl` works, and why a Service with no endpoints rejects connections at once. kube-proxy can also run in `nftables` mode (GA since 1.33) or be replaced by eBPF (Cilium); the Service API stays the same.
 
 **1.4 Headless Services and DNS.**
 
 ```bash
 kubectl run dns --rm -it --image=docker.io/curlimages/curl:latest --restart=Never -- sh
 # inside the Pod:
-nslookup web
-nslookup web-headless
-curl -s web-headless:8080/api/info | grep -o '"pod":"[^"]*"'
+nslookup web.default.svc.cluster.local
+nslookup web-headless.default.svc.cluster.local
+curl -s web-headless:8080/api/info; echo
 exit
 ```
 
-**Expected (draft):** `web` resolves to one address (the ClusterIP). `web-headless` resolves to five A records, one per ready Pod. With a headless Service the **client** picks the Pod: that's what StatefulSets (M11), databases and gRPC clients that balance themselves use.
+**Expected:** `web` resolves to one address, the ClusterIP (`10.96.139.95`). `web-headless` resolves to **five** addresses, the Pod IPs (`10.244.3.96`, `10.244.1.74`, …), in a different order on each lookup. With a headless Service the **client** picks the Pod: StatefulSets (M11), databases and gRPC clients that balance themselves use this.
 
-**1.5 Zone-aware routing.**
+Use the full name with this `nslookup`: a short name like `web` makes it try every search domain in `/etc/resolv.conf` (`options ndots:5`), and it prints an `NXDOMAIN` line for each one that fails.
+
+**1.5 Zone-aware routing.** kind's workers carry zone labels like OKE's nodes do:
 
 ```bash
-kubectl patch svc web -p '{"spec":{"trafficDistribution":"PreferClose"}}'
-kubectl get endpointslices -l kubernetes.io/service-name=web -o jsonpath='{range .items[0].endpoints[*]}{.targetRef.name} zone={.zone} hints={.hints.forZones[*].name}{"\n"}{end}'
+kubectl get nodes -L topology.kubernetes.io/zone
+kubectl patch svc web -p '{"spec":{"trafficDistribution":"PreferSameZone"}}'
+kubectl get endpointslices -l kubernetes.io/service-name=web \
+  -o jsonpath='{range .items[0].endpoints[*]}{.targetRef.name} zone={.zone} hints={.hints.forZones[*].name}{"\n"}{end}'
+kubectl run t --rm -i --image=docker.io/curlimages/curl:latest --restart=Never \
+  --overrides='{"spec":{"nodeName":"lab-worker2"}}' -- \
+  sh -c 'for i in $(seq 10); do curl -s web/api/info; echo; done' | grep -o '"pod":"[^"]*"' | sort | uniq -c
 ```
 
-**Expected (draft):** each endpoint now carries a `hints` zone equal to its own zone. kube-proxy on a node in `zone-a` prefers the endpoints hinted for `zone-a`. On OKE, zones are fault/availability domains: keeping traffic in-zone saves latency, and on multi-AD regions, cross-AD transfer.
+**Expected:** `lab-worker` is `zone-a`, `lab-worker2` `zone-b`, `lab-worker3` `zone-c`. Each endpoint now has a hint equal to its own zone (`web-v1-…-xnr8x zone=zone-b hints=zone-b`, …). The client on `lab-worker2` (zone-b) sends all 10 requests to the one Pod in zone-b:
+
+```
+     10 "pod":"web-v1-5fd97fc9b8-xnr8x"
+```
+
+On OKE, zones are availability or fault domains: keeping traffic in-zone saves latency and, across availability domains, data-transfer cost. The older value `PreferClose` still works but Kubernetes 1.36 warns that it's deprecated. Put the Service back:
 
 ```bash
 kubectl patch svc web --type=json -p '[{"op":"remove","path":"/spec/trafficDistribution"}]'
 ```
 
-## Exercise 2: NodePort and the client IP (3.1)
+## Exercise 2: NodePort and externalTrafficPolicy (3.1)
 
 ```bash
 cat 04-nodeport.yaml
 kubectl apply -f 04-nodeport.yaml
-for i in 1 2 3 4; do curl -s localhost:30090/api/info | jq -r '"\(.pod) on \(.node)"'; done
+for i in 1 2 3 4 5 6; do curl -s localhost:30090/api/info | jq -r '"\(.pod) on \(.node)"'; done
 kubectl patch svc web-np -p '{"spec":{"externalTrafficPolicy":"Local"}}'
-for i in 1 2 3 4; do curl -s --max-time 2 localhost:30090/api/info | jq -r '"\(.pod) on \(.node)"' || echo "no answer"; done
+for i in 1 2 3; do curl -s --max-time 2 -o /dev/null -w '%{http_code} after %{time_total}s\n' localhost:30090/api/info; done
 ```
 
-**Expected (draft):** with `Cluster` (the default) the answers come from v1 Pods on any worker: the node that received the packet forwards it, with SNAT, so the Pod sees the node's IP, not yours. With `Local`, port 30090 on the VM reaches only the **control-plane** node (that's where kind maps it), which runs no web Pod, so requests fail.
+**Expected:** with `Cluster` (the default) the answers come from v1 Pods on any worker:
 
-**Why it matters:** `externalTrafficPolicy: Local` keeps the client's source IP and avoids a second hop, but only nodes with a ready Pod may answer. Cloud load balancers handle that with health checks on `healthCheckNodePort`: Exercise 4 shows it on OKE.
+```
+web-v1-5fd97fc9b8-xnr8x on lab-worker2
+web-v1-5fd97fc9b8-cbfpn on lab-worker
+...
+```
+
+kind maps port 30090 on the VM to the **control-plane** node, which runs no web Pod. With `Cluster` that node forwards the packet to a Pod on another node, with SNAT, so the Pod sees the node's IP, not yours. With `Local`, a node only sends to Pods on itself, and the control-plane has none, so every request times out:
+
+```
+000 after 2.001s
+```
+
+**Why it matters:** `externalTrafficPolicy: Local` keeps the client's source IP and avoids a second hop, but only nodes with a ready Pod may answer. A cloud load balancer handles this with a health check on each node: Exercise 4 shows it on OKE.
 
 ```bash
 kubectl delete -f 04-nodeport.yaml
@@ -109,11 +167,12 @@ kubectl delete -f 04-nodeport.yaml
 ```bash
 ls ~/lab/charts/gateway-helm-*.tgz
 helm install eg ~/lab/charts/gateway-helm-*.tgz -n envoy-gateway-system --create-namespace --wait
-kubectl get crd | grep -E 'gateway.networking.k8s.io|gateway.envoyproxy.io' | wc -l
+kubectl get crd -o name | grep -c gateway.networking.k8s.io
+kubectl get crd -o name | grep -c gateway.envoyproxy.io
 kubectl -n envoy-gateway-system get deploy
 ```
 
-**Expected (draft):** one controller Deployment `envoy-gateway`, and about 20 CRDs: the Gateway API ones (`gatewayclasses`, `gateways`, `httproutes` …) plus Envoy Gateway's own (`envoyproxies`, policies).
+**Expected** (about 20 seconds): `gateway-helm-1.10.0.tgz`; **10** Gateway API CRDs (`gatewayclasses`, `gateways`, `httproutes`, `grpcroutes`, `referencegrants`, …) and **8** of Envoy Gateway's own (`envoyproxies`, `securitypolicies`, …); one controller Deployment, `envoy-gateway 1/1`.
 
 **3.2 GatewayClass and Gateway (the platform team's part).**
 
@@ -125,7 +184,20 @@ kubectl get gatewayclass eg; kubectl get gateway shop
 kubectl -n envoy-gateway-system get deploy,svc -l gateway.envoyproxy.io/owning-gateway-name=shop
 ```
 
-**Expected (draft):** `GatewayClass eg ACCEPTED True`; `Gateway shop PROGRAMMED True`. Envoy Gateway created an **Envoy proxy Deployment and a Service** for this Gateway: its NodePort is 30080 thanks to the `EnvoyProxy` settings. Each Gateway gets its own data plane.
+**Expected** (about 10 seconds):
+
+```
+NAME   CONTROLLER                                      ACCEPTED   AGE
+eg     gateway.envoyproxy.io/gatewayclass-controller   True       11s
+NAME   CLASS   ADDRESS      PROGRAMMED   AGE
+shop   eg      10.89.0.13   True         11s
+NAME                                          READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/envoy-default-shop-5be479ca   1/1     1            1           11s
+NAME                                  TYPE       CLUSTER-IP      EXTERNAL-IP   PORT(S)        AGE
+service/envoy-default-shop-5be479ca   NodePort   10.96.139.252   <none>        80:30080/TCP   11s
+```
+
+For the Gateway `shop`, Envoy Gateway created an **Envoy proxy Deployment and Service** (`envoy-<namespace>-<gateway>-<hash>`): each Gateway gets its own data plane. The `EnvoyProxy` object in `02-gateway.yaml` is how the platform team tunes it: here a NodePort 30080 (mapped to the VM by kind) and the Envoy image tag that is pre-loaded into kind.
 
 **3.3 HTTPRoute (the app team's part).**
 
@@ -134,12 +206,23 @@ cat 03-routes.yaml
 kubectl apply -f 03-routes.yaml
 kubectl get httproute web -o jsonpath='{range .status.parents[0].conditions[*]}{.type}={.status}{"\n"}{end}'
 curl -s -H 'Host: shop.lab' localhost:30080/api/info | jq -r .title
-curl -s -H 'Host: shop.lab' -H 'x-version: v2' localhost:30080/api/info | jq -r .title
-curl -s -H 'Host: shop.lab' localhost:30080/v2/api/info | jq -r .title
+curl -s -H 'Host: shop.lab' -H 'x-version: v2' localhost:30080/api/info | jq -c '{title,version}'
+curl -s -H 'Host: shop.lab' localhost:30080/v2/api/info | jq -c '{title,version}'
 curl -s -o /dev/null -w '%{http_code}\n' -H 'Host: other.lab' localhost:30080/
 ```
 
-**Expected (draft):** `Accepted=True`, `ResolvedRefs=True`. Then `web v1` (most of the time), `web v2` (header match), `web v2` (path match, rewritten to `/api/info`) and `404` for a host the route doesn't claim.
+**Expected:**
+
+```
+Accepted=True
+ResolvedRefs=True
+web v1
+{"title":"web v2","version":"1.1"}
+{"title":"web v2","version":"1.1"}
+404
+```
+
+The first request takes the 90/10 rule (so usually v1), the second matches the header rule, the third matches `/v2` and is rewritten to `/api/info`, and the last is a host no route claims.
 
 **3.4 Measure the canary split.**
 
@@ -149,19 +232,43 @@ kubectl patch httproute web --type=json -p '[{"op":"replace","path":"/spec/rules
 for i in $(seq 200); do curl -s -H 'Host: shop.lab' localhost:30080/api/info | jq -r .title; done | sort | uniq -c
 ```
 
-**Expected (draft):** about 180/20, then about 100/100. Weights are per route rule and independent of replica counts: v2 has 2 Pods, v1 has 3, yet the split follows the weights. With a plain Service it would follow the Pod count (2/5 = 40%).
+**Expected** (a few seconds each):
+
+```
+    181 web v1
+     19 web v2
+...
+    100 web v1
+    100 web v2
+```
+
+Weights belong to the route rule, not to the Pods: v1 has 3 Pods and v2 has 2, yet the split follows 90/10, then 50/50. Through the plain Service `web` it would follow the Pod count (2 of 5 = 40% v2).
 
 **3.5 Look at what Envoy was told.**
 
 ```bash
-kubectl -n envoy-gateway-system port-forward deploy/$(kubectl -n envoy-gateway-system get deploy -l gateway.envoyproxy.io/owning-gateway-name=shop -o jsonpath='{.items[0].metadata.name}') 19000:19000 &
-sleep 2; curl -s localhost:19000/config_dump | jq -r '.configs[].dynamic_route_configs[]?.route_config.virtual_hosts[]?.name' | sort -u
+E=$(kubectl -n envoy-gateway-system get deploy -l gateway.envoyproxy.io/owning-gateway-name=shop -o jsonpath='{.items[0].metadata.name}')
+kubectl -n envoy-gateway-system port-forward deploy/$E 19000:19000 &
+sleep 2
+curl -s localhost:19000/config_dump | jq -r '.configs[].dynamic_route_configs[]?.route_config.virtual_hosts[]?.name' | sort -u
+curl -s localhost:19000/config_dump | jq -r '.configs[].dynamic_active_clusters[]?.cluster.name' | sort -u
 kill %1
 ```
 
-**Expected (draft):** a virtual host for `shop.lab`. The Envoy admin interface (port 19000) is the same one Istio's sidecars expose in M10: the API objects you write are translated into Envoy routes, clusters and listeners.
+**Expected:**
 
-## Exercise 4: A real load balancer on OKE (3.2)
+```
+default/shop/http/shop_lab
+httproute/default/web/rule/0
+httproute/default/web/rule/1
+httproute/default/web/rule/2
+```
+
+One virtual host for `shop.lab` on the Gateway's `http` listener, and one Envoy **cluster** (a pool of upstream endpoints) per route rule. You never wrote Envoy configuration: the controller translated the Gateway API objects into it. The admin interface on port 19000 is the same one Istio's proxies expose in M10.
+
+## Exercise 4: Your own load balancer on OKE (3.2)
+
+Each student gets one OCI Network Load Balancer (NLB) for this exercise. The class has a quota of 40, so delete yours at the end.
 
 **4.1 Deploy behind an OCI Network Load Balancer.**
 
@@ -170,44 +277,72 @@ NS=$(oci os ns get --query data --raw-output); REG=ocir.ap-hyderabad-1.oci.oracl
 sed -e "s#<REGISTRY>#$REG/$NS#" -e "s#<NN>#$NN#" oke/web-nlb.yaml > oke/web-nlb.mine.yaml
 grep -E 'image:|load-balancer-type' oke/web-nlb.mine.yaml
 kubectl --context oke apply -f oke/web-nlb.mine.yaml
-kubectl --context oke get svc web-nlb -w          # Ctrl+C when EXTERNAL-IP appears (1-3 minutes)
+kubectl --context oke rollout status deploy/web
+kubectl --context oke get svc web-nlb -w          # Ctrl+C when EXTERNAL-IP appears (about 20 seconds)
 ```
 
-**Expected (draft):** `EXTERNAL-IP <pending>`, then a public IP. In the Console (**Networking > Load balancers > Network load balancers**, compartment **oke-lab**) a new NLB appears with a name derived from the Service's UID, one listener on port 80 and the three worker nodes as backends.
+**Expected:** `EXTERNAL-IP <pending>`, then **two** addresses:
+
+```
+NAME      TYPE           CLUSTER-IP      EXTERNAL-IP                  PORT(S)        AGE
+web-nlb   LoadBalancer   10.96.250.186   10.0.20.102,129.225.74.165   80:32619/TCP   20s
+```
+
+The NLB has a private IP in the load-balancer subnet and a public IP. In the Console (**Networking > Load balancers > Network load balancers**, compartment **oke-lab**) it's named `student$NN/web-nlb/<uid>`, with one listener on port 80 and all three worker nodes as backends on the NodePort (here 32619).
 
 **4.2 Use it.**
 
 ```bash
-LB=$(kubectl --context oke get svc web-nlb -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
-for i in 1 2 3 4; do curl -s http://$LB/api/info | jq -r '"\(.pod) on \(.node)"'; done
+LB=$(kubectl --context oke get svc web-nlb -o jsonpath='{.status.loadBalancer.ingress[*].ip}' | tr ' ' '\n' | grep -v '^10\.')
+echo $LB
+for i in $(seq 20); do curl -s http://$LB/api/info | jq -r '"\(.pod) on \(.node)"'; done | sort | uniq -c
+kubectl --context oke get events --field-selector involvedObject.name=web-nlb --sort-by=.lastTimestamp
 kubectl --context oke get svc web-nlb -o jsonpath='{.spec.healthCheckNodePort}{"\n"}'
-kubectl --context oke get events --field-selector involvedObject.name=web-nlb --sort-by=.lastTimestamp | tail -4
 ```
 
-**Expected (draft):** answers from both web Pods. A `healthCheckNodePort`: the NLB's health check hits it on every node, and only nodes running a web Pod answer healthy, which is how `externalTrafficPolicy: Local` works with a cloud LB. The events show `EnsuringLoadBalancer` then `EnsuredLoadBalancer`: the **cloud-controller-manager** (in OKE's managed control plane) did the OCI API calls for you.
+The order of the two addresses isn't fixed, so the first command keeps the one that isn't private (`10.…`). If `curl` gets no answer, wait 15 seconds: the backends must pass their first health checks.
 
-**4.3 Clean up OKE (it costs money while it exists).**
+**Expected:** answers from both web Pods, roughly half each (measured: 11 and 9 of 20). The events show `EnsuringLoadBalancer`, `LoadBalancerSubnetSelected` ("Created a public OCI Network Load Balancer …") and `EnsuredLoadBalancer`: the **cloud-controller-manager** in OKE's managed control plane made the OCI API calls for you. Maybe also a `SyncLoadBalancerFailed … already in progress` warning: a second sync that started while the first was still running; harmless.
+
+`healthCheckNodePort` (for example `31651`) is where the NLB checks every node. Your two Pods run on two of the three nodes; the third node answers the check with 503, so in the Console its backend shows **Critical** and the NLB status **Warning**. That's `externalTrafficPolicy: Local` working as intended: the NLB only uses nodes with a Pod.
+
+**4.3 Whose IP does the Pod see?**
+
+Run this right after 4.2: the readiness probes fill the log, so the last 50 lines cover only about 25 seconds.
+
+```bash
+curl -s https://ifconfig.me; echo                                   # your VM's public IP
+kubectl --context oke logs -l app=web --tail=50 | grep 'GET /api/info' | tail -3
+```
+
+**Expected:** the access log lines start with your VM's public IP, for example `INFO: 129.225.85.231:43982 - "GET /api/info HTTP/1.1" 200 OK`. With `Local`, neither the NLB nor kube-proxy replaced the source address. Compare Exercise 2, where `Cluster` hid it behind SNAT.
+
+**4.4 Clean up OKE.**
 
 ```bash
 kubectl --context oke delete -f oke/web-nlb.mine.yaml
-kubectl --context oke get svc
-kubectl config use-context kind-lab
+kubectl --context oke get svc,deploy
+curl -s --max-time 5 http://$LB/api/info || echo "the NLB is gone"
 ```
 
-**Expected (draft):** the Service is gone, and within a minute the NLB disappears from the Console. Deleting the Service is the only correct way: an NLB deleted in the Console is recreated by the controller.
+**Expected:** `No resources found`, then `the NLB is gone` (if it still answers, wait 30 seconds and repeat the `curl`): the controller deletes the NLB within seconds of the Service. Deleting the Service is the only correct way: an NLB deleted in the Console is recreated by the controller.
 
 ## Break-fix challenge
+
+Back on kind (`kubectl config current-context` says `kind-lab`), with the 50/50 split from 3.4:
 
 ```bash
 kubectl patch svc web-v2 -p '{"spec":{"selector":{"app":"web","version":"V2"}}}'
 for i in $(seq 50); do curl -s -o /dev/null -w '%{http_code}\n' -H 'Host: shop.lab' localhost:30080/api/info; done | sort | uniq -c
 ```
 
-About half the canary traffic now fails. Find out why using only `kubectl get`/`describe` on the HTTPRoute, the Service and its EndpointSlice, then fix it.
+About half the requests now fail (measured: 24 × `200`, 26 × `503`). Find out why using only `kubectl get` and `describe` on the HTTPRoute, the Service and its EndpointSlice, then fix it.
 
 <details><summary>Hint, then the fix</summary>
 
-`kubectl get endpointslices -l kubernetes.io/service-name=web-v2` shows `ENDPOINTS <unset>`: the selector says `version: V2` (capital V) and label values are case-sensitive, so no Pod matches. The HTTPRoute still sends its 50% to `web-v2`, and Envoy answers `503 no healthy upstream`. Fix: `kubectl apply -f 01-app.yaml` (or patch the selector back to `v2`). An empty EndpointSlice is the first thing to check whenever a Service "doesn't work".
+The HTTPRoute's status names the problem: `kubectl get httproute web -o yaml` shows `BackendsAvailable False EndpointsNotFound`. `kubectl get endpointslices -l kubernetes.io/service-name=web-v2` shows `ENDPOINTS <unset>`, and `kubectl describe svc web-v2` shows `Selector: app=web,version=V2` with no endpoints: label values are case-sensitive, and no Pod has `version: V2`. Envoy answers its share with a `503` with an empty body.
+
+Fix: `kubectl apply -f 01-app.yaml` (or patch the selector back to `v2`). The next request already succeeds. An empty EndpointSlice is the first thing to check whenever a Service "doesn't work".
 
 </details>
 
@@ -220,19 +355,23 @@ kubectl delete ns envoy-gateway-system
 kubectl get crd -o name | grep -E 'gateway.envoyproxy.io' | xargs -r kubectl delete
 kubectl delete -f 01-app.yaml
 kubectl get svc
+kubectl get crd -o name | grep -c gateway.networking.k8s.io
 ```
 
-The Gateway API CRDs (`*.gateway.networking.k8s.io`) stay: they are standard Kubernetes APIs, and M10 uses them with Istio.
+**Expected:** this takes about 3 minutes (the namespace waits for its Pods). Only `kubernetes` is left in `kubectl get svc`, and **10** Gateway API CRDs remain: they are standard Kubernetes APIs, and M10 uses them with Istio.
 
 ## Troubleshooting
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
+| Every request through the app takes 3-4 s | `localhost/web` built before 4 Dec 2026 (Redis client retried for 3.4 s) | `lab start m9`, then `kubectl rollout restart deploy/web-v1 deploy/web-v2` |
+| v2 answers `"version":"1.0"` | `localhost/web:1.1` built before 4 Dec 2026 is a copy of 1.0 | same fix as above |
 | `curl localhost:30080` refuses | Gateway not Programmed yet, or another Service holds 30080 | `kubectl get gateway shop`; `kubectl get svc -A \| grep 30080` |
 | HTTPRoute `Accepted=False` | `parentRefs` name wrong, or the Gateway doesn't allow routes from this namespace | `kubectl describe httproute web` |
 | `404` for every request | missing `Host: shop.lab` header | add `-H 'Host: shop.lab'` |
-| `503 no healthy upstream` | backend Service has no ready endpoints | `kubectl get endpointslices -l kubernetes.io/service-name=<svc>` |
-| `helm install eg` times out | Envoy Gateway images not pre-pulled | `kubectl -n envoy-gateway-system describe pod`; tell the instructor |
+| `503` with an empty body | backend Service has no ready endpoints | `kubectl get httproute web -o yaml` (`BackendsAvailable`); `kubectl get endpointslices -l kubernetes.io/service-name=<svc>` |
+| Envoy Pod `ImagePullBackOff` or slow to start | the Envoy image isn't pre-loaded into kind | `lab images`; tell the instructor |
 | OKE `EXTERNAL-IP` stays `<pending>` | NLB quota reached, or the cloud controller can't create it | `kubectl --context oke describe svc web-nlb` (events) |
-| OKE curl times out | Service created without the `nlb` annotation (a flexible LB is slower to appear), or Pods not Ready | wait 2 minutes; `kubectl --context oke get pods` |
+| OKE `curl` gets no answer | backends not healthy yet (first 15 s), or Pods not Ready | wait; `kubectl --context oke get pods` |
+| `curl http://10.0.20…` hangs | you took the NLB's private IP | use the 4.2 command, which keeps the public one |
 | OKE `ImagePullBackOff` | `ocir-pull` missing or expired (M2) | recreate it after `podman login` (M2 9.3, 9.5) |

@@ -8,6 +8,9 @@ spec:
   provider:
     type: Kubernetes
     kubernetes:
+      envoyDeployment:
+        container:
+          image: docker.io/envoyproxy/envoy:distroless-v1.40.2   # the tag pre-loaded into kind (the default is pinned by digest and would be pulled)
       envoyService:
         type: NodePort
         patch:
