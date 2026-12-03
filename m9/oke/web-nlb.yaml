@@ -1,0 +1,41 @@
+# M9 Ex 4 - the web tier on OKE behind an OCI Network Load Balancer.
+# <REGISTRY> and <NN> are replaced by the guide (sed), as in M2.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  labels: {app: web, course: k8s-pe}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: web}}
+  template:
+    metadata: {labels: {app: web}}
+    spec:
+      imagePullSecrets: [{name: ocir-pull}]
+      containers:
+      - name: web
+        image: <REGISTRY>/student<NN>/web:1.0
+        ports: [{name: http, containerPort: 8080}]
+        env:
+        - {name: APP_TITLE, value: "M9 on OKE behind an NLB"}
+        - {name: REDIS_PORT, value: "6379"}
+        - name: POD_NAME
+          valueFrom: {fieldRef: {fieldPath: metadata.name}}
+        - name: NODE_NAME
+          valueFrom: {fieldRef: {fieldPath: spec.nodeName}}
+        readinessProbe: {httpGet: {path: /healthz, port: http}, periodSeconds: 2}
+        resources: {requests: {cpu: 50m, memory: 64Mi}, limits: {memory: 256Mi}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web-nlb
+  labels: {app: web, course: k8s-pe}
+  annotations:
+    oci.oraclecloud.com/load-balancer-type: "nlb"
+    oci-network-load-balancer.oraclecloud.com/security-list-management-mode: "None"   # the stack's lists already allow NodePorts
+spec:
+  type: LoadBalancer
+  externalTrafficPolicy: Local          # keep the client IP (NLB preserves it)
+  selector: {app: web}
+  ports: [{name: http, port: 80, targetPort: http}]
