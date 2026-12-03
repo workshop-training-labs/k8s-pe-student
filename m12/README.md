@@ -231,14 +231,14 @@ kubectl get clusterrole -l rbac.authorization.k8s.io/aggregate-to-view=true -o n
 kubectl apply -f 03-netpol-app.yaml
 kubectl -n shop wait --for=condition=Ready pod/frontend pod/intruder --timeout=90s
 kubectl -n shop rollout status deploy/backend
-kubectl -n shop exec frontend -- redis-cli -h backend PING
+until kubectl -n shop exec frontend -- redis-cli -h backend PING; do sleep 1; done
 kubectl -n shop exec intruder -- redis-cli -h backend PING
 kubectl -n default run outsider --image=docker.io/library/redis:7 -- sleep infinity
 kubectl -n default wait --for=condition=Ready pod/outsider
 kubectl -n default exec outsider -- redis-cli -h backend.shop PING
 ```
 
-**Expected:** three `PONG`s (the Pods are Ready within a few seconds). By default every Pod can reach every other Pod in the cluster, across namespaces.
+**Expected:** three `PONG`s. The first one may follow a `Could not connect to Redis at backend:6379: Connection refused`: for a second after the backend is Ready, kube-proxy's rules for the Service have no endpoint yet and reject the connection (M9); the loop retries. By default every Pod can reach every other Pod in the cluster, across namespaces.
 
 **6.2 Default deny, then allow exactly what's needed.**
 
