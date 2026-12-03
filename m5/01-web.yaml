@@ -1,0 +1,59 @@
+# M5 - the web tier with the settings this module turns: labels, probes,
+# rollout strategy, graceful shutdown. Needs Redis + the redis-auth Secret (Exercise 1.1).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  labels: {app: web, course: k8s-pe}
+spec:
+  replicas: 3
+  revisionHistoryLimit: 5            # old ReplicaSets kept for 'rollout undo'
+  minReadySeconds: 5                 # a new Pod must stay Ready 5 s before it counts
+  progressDeadlineSeconds: 60        # no progress for 60 s -> Progressing=False
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1                    # at most 4 Pods during a rollout
+      maxUnavailable: 0              # never fewer than 3 available
+  selector:
+    matchLabels: {app: web}
+  template:
+    metadata:
+      labels: {app: web, tier: frontend, track: stable}
+    spec:
+      terminationGracePeriodSeconds: 30
+      containers:
+      - name: web
+        image: localhost/web:1.0
+        imagePullPolicy: IfNotPresent
+        ports: [{name: http, containerPort: 8080}]
+        env:
+        - {name: APP_TITLE, value: "M5 rollouts"}
+        - {name: REDIS_HOST, value: redis}
+        - {name: REDIS_PORT, value: "6379"}
+        - name: REDIS_PASSWORD
+          valueFrom: {secretKeyRef: {name: redis-auth, key: REDIS_PASSWORD}}
+        - name: POD_NAME
+          valueFrom: {fieldRef: {fieldPath: metadata.name}}
+        - name: NODE_NAME
+          valueFrom: {fieldRef: {fieldPath: spec.nodeName}}
+        readinessProbe:
+          httpGet: {path: /readyz, port: http}
+          periodSeconds: 2
+          failureThreshold: 2
+        livenessProbe:
+          httpGet: {path: /healthz, port: http}
+          periodSeconds: 10
+        lifecycle:
+          preStop:                   # keep serving while the endpoint is removed everywhere
+            exec: {command: ["sleep", "5"]}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web-nodeport
+  labels: {app: web, course: k8s-pe}
+spec:
+  type: NodePort
+  selector: {app: web}
+  ports: [{name: http, port: 80, targetPort: http, nodePort: 30080}]
