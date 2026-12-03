@@ -6,7 +6,7 @@ Outline topics 2.8 and 2.9. You take apart the Helm release you installed in M1,
 
 **You need:** the baseline (kind cluster, Metrics Server from M1, `localhost/web:1.0` in kind). Behind? `lab start m7`.
 
-> **DRAFT, not yet tested on a lab VM.** Blocks marked **Expected (draft)** describe what should happen; the test run replaces them with real output.
+All outputs below are real: a lab VM with a fresh kind cluster, 3 December 2026. Names with random suffixes and timestamps will differ on yours.
 
 ## Before you start
 
@@ -19,7 +19,19 @@ kubectl top nodes
 cp -r ~/lab/course/m7 ~/lab/work/ && cd ~/lab/work/m7
 ```
 
-**Expected (draft):** `helm list` shows `metrics-server` with `STATUS deployed`, `REVISION 1`. `kubectl top nodes` prints CPU and memory for all 4 nodes.
+**Expected:**
+
+```
+NAME          	NAMESPACE  	REVISION	UPDATED                    	STATUS  	CHART                	APP VERSION
+metrics-server	kube-system	1       	2026-12-03 20:27:29 +0530 IST	deployed	metrics-server-3.14.0	0.9.0
+NAME                CPU(cores)   CPU(%)   MEMORY(bytes)   MEMORY(%)
+lab-control-plane   61m          1%       779Mi           2%
+lab-worker          10m          0%       234Mi           0%
+lab-worker2         13m          0%       261Mi           0%
+lab-worker3         9m           0%       231Mi           0%
+```
+
+`REVISION` may be higher if you upgraded the release since M1; that's fine as long as `STATUS` is `deployed`.
 
 ## Exercise 1: What a Helm release really is (2.8)
 
@@ -27,13 +39,29 @@ cp -r ~/lab/course/m7 ~/lab/work/ && cd ~/lab/work/m7
 
 ```bash
 ls ~/lab/charts/
-helm show chart ~/lab/charts/metrics-server-*.tgz
-helm show values ~/lab/charts/metrics-server-*.tgz | less       # every setting the chart offers
+helm show chart ~/lab/charts/metrics-server-*.tgz | grep -E '^(name|version|appVersion|type):'
+helm show values ~/lab/charts/metrics-server-*.tgz | less       # every setting the chart offers; q to quit
 helm get values metrics-server -n kube-system                    # only what YOU set
 helm get values metrics-server -n kube-system --all | head -20   # the merged result
 ```
 
-A **chart** is a package of templates plus default values. A **release** is one installation of a chart into a namespace, with a name. Your M1 command set one value (`args={--kubelet-insecure-tls}`); everything else comes from the chart's defaults.
+**Expected (shortened):**
+
+```
+appVersion: 0.9.0
+name: metrics-server
+type: application
+version: 3.14.0
+USER-SUPPLIED VALUES:
+args:
+- --kubelet-insecure-tls
+COMPUTED VALUES:
+addonResizer:
+  enabled: false
+…
+```
+
+A **chart** is a package of templates plus default values. `version` is the chart's version, `appVersion` the version of the software inside it. A **release** is one installation of a chart into a namespace, with a name. Your M1 command set one value (`args={--kubelet-insecure-tls}`); everything else comes from the chart's defaults.
 
 **1.2 What Helm sent to the API server.**
 
@@ -43,45 +71,117 @@ kubectl get secret -n kube-system -l owner=helm
 helm history metrics-server -n kube-system
 ```
 
-**Expected (draft):** about ten objects (Deployment, Service, ServiceAccount, ClusterRoles and bindings, the `APIService`). One Secret `sh.helm.release.v1.metrics-server.v1`: Helm keeps each revision's manifest and values there, compressed, in the release's namespace. That's the whole "Helm database".
+**Expected:**
 
-**1.3 Upgrade, then roll back.**
+```
+      1 kind: APIService
+      2 kind: ClusterRole
+      2 kind: ClusterRoleBinding
+      1 kind: Deployment
+      1 kind: RoleBinding
+      1 kind: Service
+      1 kind: ServiceAccount
+NAME                                   TYPE                 DATA   AGE
+sh.helm.release.v1.metrics-server.v1   helm.sh/release.v1   1      78m
+REVISION	UPDATED                 	STATUS  	CHART                	APP VERSION	DESCRIPTION
+1       	Thu Dec  3 20:27:29 2026	deployed	metrics-server-3.14.0	0.9.0      	Install complete
+```
+
+Nine objects, and one Secret. Helm keeps each revision's rendered manifest and values in a Secret of type `helm.sh/release.v1`, compressed, in the release's namespace. That's the whole "Helm database": no server side, nothing outside the cluster.
+
+**1.3 Upgrade, then roll back.** Predict first: how long does each take?
 
 ```bash
-helm upgrade metrics-server ~/lab/charts/metrics-server-*.tgz -n kube-system \
+time helm upgrade metrics-server ~/lab/charts/metrics-server-*.tgz -n kube-system \
   --reuse-values --set replicas=2 --wait
 kubectl -n kube-system get deploy metrics-server
-helm history metrics-server -n kube-system
-helm rollback metrics-server 1 -n kube-system --wait
+time helm rollback metrics-server 1 -n kube-system --wait
 helm history metrics-server -n kube-system
 kubectl -n kube-system get deploy metrics-server
 ```
 
-**Expected (draft):** `READY 2/2` after the upgrade, revisions 1 and 2 in the history, then a revision 3 described as `Rollback to 1` and `READY 1/1`. A rollback is a new revision: history is never rewritten.
+**Expected:**
 
-**Why `--reuse-values`?** Without it, `helm upgrade` starts again from the chart's defaults plus only the `--set` you typed now, and silently drops `--kubelet-insecure-tls`. Metrics Server would then fail on kind's self-signed kubelet certificates. In real pipelines, keep values in a file in Git and always pass `-f values.yaml`.
+```
+Release "metrics-server" has been upgraded. Happy Helming!
+…
+REVISION: 2
+real	0m21s
+NAME             READY   UP-TO-DATE   AVAILABLE   AGE
+metrics-server   2/2     2            2           78m
+Rollback was a success! Happy Helming!
+real	0m1s
+REVISION	UPDATED                 	STATUS    	CHART                	APP VERSION	DESCRIPTION
+1       	Thu Dec  3 20:27:29 2026	superseded	metrics-server-3.14.0	0.9.0      	Install complete
+2       	Thu Dec  3 21:45:42 2026	superseded	metrics-server-3.14.0	0.9.0      	Upgrade complete
+3       	Thu Dec  3 21:46:03 2026	deployed  	metrics-server-3.14.0	0.9.0      	Rollback to 1
+NAME             READY   UP-TO-DATE   AVAILABLE   AGE
+metrics-server   1/1     1            1           78m
+```
+
+The upgrade waited 21 s for the second Pod to become Ready; the rollback only had to remove one, so it took 1 s. A rollback is a **new revision** (3, "Rollback to 1"): history is never rewritten, and there is now a third Secret.
+
+**Why `--reuse-values`?** Without it, `helm upgrade` starts again from the chart's defaults plus only the `--set` you typed now, and silently drops `--kubelet-insecure-tls`. Metrics Server would then fail on kind's self-signed kubelet certificates and `kubectl top` would stop working. In real pipelines, keep values in a file in Git and always pass `-f values.yaml`.
 
 **1.4 Render without installing.**
 
 ```bash
-helm template ms ~/lab/charts/metrics-server-*.tgz --set replicas=3 | grep -A2 'kind: Deployment' | head
-helm upgrade metrics-server ~/lab/charts/metrics-server-*.tgz -n kube-system --reuse-values --set replicas=2 --dry-run=server | head -20
+helm template ms ~/lab/charts/metrics-server-*.tgz --set replicas=3 | grep -A2 'kind: Deployment'
+helm upgrade metrics-server ~/lab/charts/metrics-server-*.tgz -n kube-system \
+  --reuse-values --set replicas=2 --dry-run=server | head -9
+helm history metrics-server -n kube-system | tail -1
 ```
 
-`helm template` renders locally and never talks to the cluster; `--dry-run=server` renders and sends it to the API server for validation without saving anything. M18 writes a chart of your own.
+**Expected:**
+
+```
+kind: Deployment
+metadata:
+  name: ms-metrics-server
+Release "metrics-server" has been upgraded. Happy Helming!
+NAME: metrics-server
+LAST DEPLOYED: Thu Dec  3 21:46:04 2026
+NAMESPACE: kube-system
+STATUS: pending-upgrade
+REVISION: 4
+DESCRIPTION: Dry run complete
+…
+3       	Thu Dec  3 21:46:03 2026	deployed  	metrics-server-3.14.0	0.9.0      	Rollback to 1
+```
+
+`helm template` renders locally and never talks to the cluster (the release name `ms` shows up in the object names). `--dry-run=server` renders, sends everything to the API server for validation, and saves nothing. Don't be misled by its "has been upgraded", `pending-upgrade` and `REVISION: 4`: that's the release it *would* create. The history still ends at revision 3. M18 writes a chart of your own.
 
 ## Exercise 2: Where `kubectl top` numbers come from (2.9)
 
 ```bash
 kubectl get apiservice v1beta1.metrics.k8s.io
-kubectl get --raw /apis/metrics.k8s.io/v1beta1/nodes | jq '.items[] | {node: .metadata.name, cpu: .usage.cpu, mem: .usage.memory}'
+kubectl get --raw /apis/metrics.k8s.io/v1beta1/nodes | jq -c '.items[] | {node: .metadata.name, cpu: .usage.cpu, mem: .usage.memory}'
 kubectl get --raw "/api/v1/nodes/lab-worker/proxy/metrics/resource" | grep -E '^(node_cpu|node_memory)'
-kubectl top pods -A --sort-by=cpu | head
+kubectl top pods -A --sort-by=cpu | head -6
 ```
 
-**Expected (draft):** the APIService is `Available True` and points at `kube-system/metrics-server`. The raw API returns the same numbers as `kubectl top`, in nanocores (`n`) and KiB (`Ki`). The kubelet endpoint shows cumulative counters (`node_cpu_usage_seconds_total`).
+**Expected:**
 
-The pipeline: the **kubelet** measures containers (through containerd and cgroups) and exposes `/metrics/resource`; **Metrics Server** scrapes every kubelet every 15 s, keeps only the latest value in memory and serves it as the **`metrics.k8s.io` API** through the aggregation layer. `kubectl top`, the HPA and the VPA all read that API. There is no history: for graphs you need Prometheus.
+```
+NAME                     SERVICE                      AVAILABLE   AGE
+v1beta1.metrics.k8s.io   kube-system/metrics-server   True        78m
+{"node":"lab-control-plane","cpu":"62580919n","mem":"810316Ki"}
+{"node":"lab-worker","cpu":"9615992n","mem":"238316Ki"}
+{"node":"lab-worker2","cpu":"12436950n","mem":"267816Ki"}
+{"node":"lab-worker3","cpu":"12300089n","mem":"264136Ki"}
+node_cpu_usage_seconds_total 233.725843 1796314571763
+node_memory_working_set_bytes 2.44350976e+08 1796314571763
+NAMESPACE     NAME                                        CPU(cores)   MEMORY(bytes)
+kube-system   kube-apiserver-lab-control-plane            15m          256Mi
+kube-system   etcd-lab-control-plane                      12m          61Mi
+kube-system   kube-controller-manager-lab-control-plane   11m          82Mi
+kube-system   kube-scheduler-lab-control-plane            4m           25Mi
+kube-system   metrics-server-55c6b8755f-zqdpt             2m           24Mi
+```
+
+The raw API gives the same numbers `kubectl top` rounds: `9615992n` nanocores is `10m`, `238316Ki` is `232Mi`. The kubelet itself only has a **cumulative counter** (233.7 CPU-seconds since the node started) plus a timestamp; Metrics Server turns two samples into a rate.
+
+The pipeline: the **kubelet** measures containers (through containerd and cgroups) and exposes `/metrics/resource`; **Metrics Server** scrapes every kubelet every 15 s, keeps only the latest value in memory and serves it as the **`metrics.k8s.io` API** through the aggregation layer (that's the `APIService` object from 1.2). `kubectl top`, the HPA and the VPA all read that API. There is no history: for graphs you need Prometheus.
 
 ## Exercise 3: Run the web tier with resource requests
 
@@ -89,10 +189,21 @@ The pipeline: the **kubelet** measures containers (through containerd and cgroup
 kubectl apply -f 01-web.yaml
 kubectl rollout status deploy/web
 curl -s localhost:30080/healthz; echo
-kubectl top pod -l app=web
+kubectl top pod -l app=web           # again after a minute
 ```
 
-**Expected (draft):** one web Pod, `{"status":"ok"}`, and a few millicores of CPU when idle. The request is 50m: that's what "100%" means to the HPA.
+**Expected:**
+
+```
+deployment.apps/web created
+service/web-nodeport created
+deployment "web" successfully rolled out
+{"status":"ok"}
+NAME                  CPU(cores)   MEMORY(bytes)
+web-f8876446b-6st9n   60m          39Mi
+```
+
+The first sample includes start-up; a minute later the idle Pod uses `2m`. The CPU request is 50m: that's what "100%" means to the HPA, so the idle Pod is at 4%.
 
 ## Exercise 4: Autoscale on CPU (2.9)
 
@@ -102,11 +213,21 @@ kubectl top pod -l app=web
 cat 02-hpa.yaml
 kubectl apply -f 02-hpa.yaml
 kubectl get hpa web
+sleep 30; kubectl get hpa web
 ```
 
-**Expected (draft):** `TARGETS cpu: 2%/60%` (or `<unknown>/60%` for the first 15-30 s, until Metrics Server has a sample), `MINPODS 1`, `MAXPODS 6`, `REPLICAS 1`.
+**Expected:**
 
-**4.2 Load it.** Use two terminals.
+```
+NAME   REFERENCE        TARGETS              MINPODS   MAXPODS   REPLICAS   AGE
+web    Deployment/web   cpu: <unknown>/60%   1         6         0          0s
+NAME   REFERENCE        TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+web    Deployment/web   cpu: 4%/60%   1         6         1          30s
+```
+
+`<unknown>` for the first 15-30 s is normal: the HPA controller hasn't run yet.
+
+**4.2 Load it.** Use two terminals. Predict first: how many replicas, and how fast?
 
 ```bash
 # terminal A
@@ -115,16 +236,55 @@ kubectl get hpa web -w
 ab -t 180 -n 10000000 -c 20 http://127.0.0.1:30080/healthz
 ```
 
-**Expected (draft):** within about 30 seconds `TARGETS` climbs well over 60% and `REPLICAS` goes 1, 3, 5, 6 (at most +2 Pods every 15 s, as `behavior.scaleUp` says). Average CPU per Pod drops as Pods are added. `ab` reports `Failed requests: 0`.
+**Expected** (terminal A, one line every 15 s; the `t=` column is seconds since `ab` started):
 
-The controller runs every 15 s and computes `desired = ceil(current × actual / target)`. With 1 Pod at 300%: `ceil(1 × 300/60) = 5`.
+```
+t=0s    cpu: 4%/60%      1
+t=30s   cpu: 230%/60%    1
+t=45s   cpu: 1000%/60%   3
+t=60s   cpu: 958%/60%    5
+t=75s   cpu: 742%/60%    6
+t=120s  cpu: 427%/60%    6
+t=181s  cpu: 421%/60%    6
+```
+
+and in terminal B:
+
+```
+Time taken for tests:   180.001 seconds
+Complete requests:      254298
+Failed requests:        0
+Requests per second:    1412.76 [#/sec] (mean)
+```
+
+The controller runs every 15 s and computes `desired = ceil(current × actual / target)`. With 1 Pod at 1000%: `ceil(1 × 1000/60) = 17`. Two limits apply: `maxReplicas: 6`, and the `scaleUp` policy that allows at most +2 Pods every 15 s. So 1, 3, 5, 6 in 45 seconds.
+
+Why exactly 1000%? The CPU **limit** is 500m, which is 10 × the 50m request: one Pod can't measure more. Why still over 400% at 6 replicas? The VM itself is now the bottleneck (`ab` and six Pods share its cores), and the HPA can't add a seventh. On OKE, that's when the cluster autoscaler adds a node.
 
 **4.3 Watch it scale down.** Leave terminal A running after `ab` finishes.
 
-**Expected (draft):** CPU falls to a few percent, but replicas stay up for 60 s (`stabilizationWindowSeconds`), then halve every 30 s down to 1. The default window is **5 minutes**, which is why HPAs seem "slow" to scale down in real clusters: it prevents flapping.
+**Expected:**
+
+```
+t=226s  cpu: 126%/60%    6
+t=241s  cpu: 4%/60%      6
+t=286s  cpu: 4%/60%      6
+t=301s  cpu: 4%/60%      3
+t=331s  cpu: 4%/60%      1
+```
+
+CPU is back at 4% within a minute of `ab` stopping, but the replicas stay at 6 for another 60 s (`stabilizationWindowSeconds: 60`), then halve: 6, 3, 1. The default window is **5 minutes**, which is why HPAs seem slow to scale down in real clusters: it prevents flapping when load comes in bursts.
 
 ```bash
 kubectl describe hpa web | sed -n '/Events/,$p'
+```
+
+```
+  Normal  SuccessfulRescale  6m41s  horizontal-pod-autoscaler  New size: 3; reason: cpu resource utilization (percentage of request) above target
+  Normal  SuccessfulRescale  6m26s  horizontal-pod-autoscaler  New size: 5; reason: cpu resource utilization (percentage of request) above target
+  Normal  SuccessfulRescale  6m11s  horizontal-pod-autoscaler  New size: 6; reason: cpu resource utilization (percentage of request) above target
+  Normal  SuccessfulRescale  2m26s  horizontal-pod-autoscaler  New size: 3; reason: All metrics below target
+  Normal  SuccessfulRescale  116s   horizontal-pod-autoscaler  New size: 1; reason: All metrics below target
 ```
 
 **4.4 What the HPA can't do.**
@@ -145,11 +305,16 @@ kubectl rollout status deploy/web
 sleep 60; kubectl get hpa web
 ```
 
+```
+NAME   REFERENCE        TARGETS              MINPODS   MAXPODS   REPLICAS   AGE
+web    Deployment/web   cpu: <unknown>/60%   1         6         1          8m55s
+```
+
 The HPA no longer scales. Find out why using only `kubectl describe hpa web`, and fix it **without** deleting the HPA.
 
 <details><summary>Hint, then the fix</summary>
 
-`TARGETS` shows `cpu: <unknown>/60%` and the events say `failed to get cpu utilization: missing request for cpu in container web`. Utilization is a percentage **of the request**; with no request there is nothing to divide by. Put the request back: `kubectl apply -f 01-web.yaml` (or `kubectl set resources deploy web --requests=cpu=50m,memory=64Mi --limits=cpu=500m,memory=256Mi`). A LimitRange with default requests (M3) prevents this class of problem namespace-wide.
+Look at `Conditions`, not only `Events`: `ScalingActive False … FailedGetResourceMetric … failed to get cpu utilization: missing request for cpu in container web of Pod web-…`. (The first events after the rollout say `no metrics returned` and `pods might be unready`: that's only the new Pod being too young to have a sample.) Utilization is a percentage **of the request**; with no request there is nothing to divide by. Put the request back: `kubectl apply -f 01-web.yaml` (or `kubectl set resources deploy web --requests=cpu=50m,memory=64Mi --limits=cpu=500m,memory=256Mi`). About 45 s later `TARGETS` reads `cpu: 4%/60%` again. A LimitRange with default requests (M3) prevents this class of problem namespace-wide.
 
 </details>
 
@@ -159,17 +324,18 @@ Metrics Server stays: it's part of the baseline.
 
 ```bash
 kubectl delete -f 02-hpa.yaml -f 01-web.yaml --ignore-not-found
-helm history metrics-server -n kube-system | tail -1      # deployed, 1 replica
-kubectl -n kube-system get deploy metrics-server
+helm history metrics-server -n kube-system | tail -1      # deployed
+kubectl -n kube-system get deploy metrics-server          # 1/1
 ```
 
 ## Troubleshooting
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
-| `kubectl top` says `Metrics API not available` | Metrics Server not running, or upgraded without `--kubelet-insecure-tls` | `helm get values metrics-server -n kube-system`; `helm rollback metrics-server 1 -n kube-system` or `lab start m7` |
+| `kubectl top` says `Metrics API not available` | Metrics Server not running, or upgraded without `--reuse-values` (lost `--kubelet-insecure-tls`) | `helm get values metrics-server -n kube-system`; `helm rollback metrics-server 1 -n kube-system`, or `lab start m7` (reinstalls it with the right value) |
 | `helm upgrade` fails with `another operation (install/upgrade/rollback) is in progress` | an interrupted upgrade left the release `pending-upgrade` | `helm history metrics-server -n kube-system`; `helm rollback metrics-server <last deployed> -n kube-system` |
-| HPA `TARGETS <unknown>` for more than a minute | no CPU request, or Metrics Server down | `kubectl describe hpa web` |
-| `ab: command not found` | old golden image | run the load in-cluster: `kubectl run load --image=docker.io/library/busybox:latest -- sh -c 'while true; do wget -q -O- http://web-nodeport/healthz >/dev/null; done'`, delete it afterwards |
+| `--dry-run=server` says `pending-upgrade`, `REVISION: 4` | that's what it would do; nothing was saved | `helm history` still ends at the last real revision |
+| HPA `TARGETS <unknown>` for more than a minute | no CPU request, or Metrics Server down | `kubectl describe hpa web`, read `Conditions` |
+| `ab: command not found` | old golden image | run the load in-cluster: `kubectl run load --image=docker.io/library/busybox:latest --image-pull-policy=IfNotPresent -- sh -c 'while true; do wget -q -O- http://web-nodeport/healthz >/dev/null; done'`, delete it afterwards |
 | `ab` reports `apr_socket_recv: Connection reset by peer` | `localhost` resolved to `::1` | use `127.0.0.1` as written |
 | Replicas never go above 1 | load too light for this VM | raise `-c` to 50, or lower `averageUtilization` to 30 |
