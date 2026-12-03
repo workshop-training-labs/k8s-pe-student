@@ -1,10 +1,10 @@
 # M11 · Storage: volumes, claims, StorageClasses and StatefulSets
 
-Outline topics 3.6 to 3.8. You follow a PersistentVolumeClaim from Pending to Bound, find out why "local" storage pins a Pod to one node, keep data when a claim is deleted, run PostgreSQL as a StatefulSet with stable names and disks, and attach a real OCI Block Volume on OKE and grow it online.
+Outline topics 3.6 to 3.8. You follow a PersistentVolumeClaim from Pending to Bound, find out why "local" storage pins a Pod to one node, keep data when a claim is deleted, and run PostgreSQL as a StatefulSet with stable names and disks. Everything runs on kind with local storage; network storage on OCI (Block Volume and File Storage CSI) is covered on the slides.
 
-**Time:** about 1 hour 45 minutes (kind: 1 h 15 min; OKE: 30 min).
+**Time:** about 1 hour 15 minutes.
 
-**You need:** the baseline (kind cluster; on OKE your namespace `student$NN`, `ocir-pull` and `student$NN/web:1.0` from M2). No catch-up script: this module creates everything it uses.
+**You need:** the kind cluster. No catch-up script: this module creates everything it uses.
 
 > **DRAFT, not yet tested on a lab VM.** Blocks marked **Expected (draft)** describe what should happen; the test run replaces them with real output.
 
@@ -69,7 +69,7 @@ kubectl exec writer -- cat /data/log.txt
 
 **Expected (draft):** with its node cordoned, the new `writer` stays `Pending`: `… 1 node(s) had volume node affinity conflict` (or `were unschedulable`). After `uncordon` it starts on the same node, and `log.txt` has **two** lines: the data outlived the first Pod.
 
-**Why it matters:** node-local storage is fast and simple, but a Pod using it can never move to another node, and if the node dies the data is gone. Network storage (OCI Block Volume, Exercise 5) detaches from one node and attaches to another, so Pods can move. Choose per workload.
+**Why it matters:** node-local storage is fast and simple, but a Pod using it can never move to another node, and if the node dies the data is gone. Network storage (on OKE: OCI Block Volume through the `oci-bv` StorageClass, or File Storage for `ReadWriteMany`) detaches from one node and attaches to another, so Pods can move. Choose per workload.
 
 ## Exercise 3: What happens on delete (3.6)
 
@@ -141,40 +141,17 @@ kubectl scale sts pg --replicas=2 && kubectl rollout status sts/pg
 
 **Why it matters:** Deployments treat Pods as interchangeable; StatefulSets give each one an ordinal, a stable network name and its own disk, and change them in order. That's what clustered software (databases, Kafka, ZooKeeper, etcd) needs to find its peers and its data.
 
-## Exercise 5: OCI Block Volume on OKE (3.8)
+## Exercise 5: Local vs network storage (3.8, discussion)
 
-```bash
-kubectl --context oke get storageclass
-NS=$(oci os ns get --query data --raw-output); REG=ocir.ap-hyderabad-1.oci.oraclecloud.com
-sed -e "s#<REGISTRY>#$REG/$NS#" -e "s#<NN>#$NN#" oke/bv.yaml > oke/bv.mine.yaml
-kubectl --context oke apply -f oke/bv.mine.yaml
-kubectl --context oke get pvc bv -w                  # Ctrl+C when Bound (1-2 minutes)
-kubectl --context oke wait --for=condition=Ready pod/bv-writer --timeout=300s
-kubectl --context oke logs bv-writer
-kubectl --context oke get pv $(kubectl --context oke get pvc bv -o jsonpath='{.spec.volumeName}') -o jsonpath='{.spec.csi.driver}{"\n"}{.spec.csi.volumeHandle}{"\n"}'
-```
+| | Local (kind's `standard`, node disks) | OCI Block Volume (`oci-bv` on OKE) | OCI File Storage (FSS CSI) |
+|---|---|---|---|
+| Access mode | ReadWriteOnce | ReadWriteOnce | ReadWriteMany |
+| Pod can move to another node | no (node affinity) | yes: detach, then attach | yes: mounted everywhere |
+| Survives node loss | no | yes | yes |
+| Grow online | no | yes (never shrink) | n/a (file system grows) |
+| Typical use | caches, scratch, lab clusters | databases, StatefulSets | shared content, legacy apps |
 
-**Expected (draft):** classes `oci-bv` (Block Volume CSI, default) and `oci` (the older flexvolume driver). The claim binds once the Pod is scheduled; `df -h /data` shows about 50 GB. The PV's driver is `blockvolume.csi.oraclecloud.com` and its handle is the **OCID of a real Block Volume**, attached to the worker running the Pod (visible in the Console: **Storage > Block volumes**, compartment **oke-lab**).
-
-**5.1 Grow it online.**
-
-```bash
-kubectl --context oke patch pvc bv -p '{"spec":{"resources":{"requests":{"storage":"60Gi"}}}}'
-kubectl --context oke get pvc bv -w                  # Ctrl+C when CAPACITY shows 60Gi
-kubectl --context oke exec bv-writer -- df -h /data
-```
-
-**Expected (draft):** within a couple of minutes `CAPACITY 60Gi`, and `df` inside the **running** Pod shows about 60 GB: the CSI driver resized the volume and the filesystem without a restart. Volumes can grow, never shrink.
-
-**5.2 Clean up OKE (block volumes cost money).**
-
-```bash
-kubectl --context oke delete -f oke/bv.mine.yaml
-kubectl --context oke get pvc,pv 2>&1 | grep -c bv
-kubectl config use-context kind-lab
-```
-
-**Expected (draft):** `0`: with reclaim policy `Delete`, the PV and the OCI Block Volume are deleted with the claim. **OCI File Storage** (`ReadWriteMany`, shared by many Pods) works the same way through its own CSI driver, but needs a mount target in the VCN: the instructor shows it.
+The objects you used (PVC, StorageClass, `volumeClaimTemplates`) are the same on OKE; only the StorageClass changes.
 
 ## Break-fix challenge
 
@@ -217,6 +194,3 @@ kubectl get pvc,pv
 | Pod `Pending`: `volume node affinity conflict` | local volume's node is cordoned, NotReady or gone | uncordon it; with a dead node the data is lost (local storage) |
 | `pg-1` never starts | `pg-0` not Ready (OrderedReady) | `kubectl logs pg-0`; check the Secret `pg` |
 | `psql: could not translate host name "pg-0.pg"` | headless Service missing or wrong `serviceName` | `kubectl get svc pg` |
-| OKE PVC `Pending` | Pod not scheduled yet (WaitForFirstConsumer), or a quota on block volumes | `kubectl --context oke describe pvc bv` |
-| OKE resize stuck at 50Gi | the class doesn't allow expansion, or the driver is still working | `kubectl --context oke describe pvc bv` (events) |
-| OKE volume still in the Console after clean-up | PV was patched to `Retain` | delete the PV, then the volume in the Console |
