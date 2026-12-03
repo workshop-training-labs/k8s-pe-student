@@ -1,3 +1,4 @@
+import time
 import importlib, os
 import fakeredis, pytest, redis
 from fastapi.testclient import TestClient
@@ -42,6 +43,15 @@ def test_redis_down(client):
     r = c.get("/readyz"); assert r.status_code == 503
     assert "Redis unavailable" in c.get("/").text and c.get("/").status_code == 200
     assert c.get("/api/info").json()["hits"] is None
+
+def test_redis_down_fails_fast(client):
+    # the app's own client (no injected one): no Redis on 127.0.0.1:1 -> answer well under 1 s
+    c, m, g = client
+    m._redis = None
+    m.SETTINGS["REDIS_HOST"], m.SETTINGS["REDIS_PORT"] = "127.0.0.1", "1"
+    t = time.monotonic()
+    assert c.get("/api/info").json()["hits"] is None
+    assert time.monotonic() - t < 1.0
 
 def test_missing_greeting_file(client, monkeypatch):
     c, m, g = client

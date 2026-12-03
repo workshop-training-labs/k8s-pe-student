@@ -20,6 +20,8 @@ import threading
 import time
 
 import redis
+from redis.backoff import NoBackoff
+from redis.retry import Retry
 from fastapi import FastAPI, Response
 from fastapi.responses import HTMLResponse
 
@@ -64,13 +66,16 @@ def redis_port(value):
 
 
 def get_redis():
-    """One client per process; short timeouts so a missing Redis fails fast."""
+    """One client per process; short timeouts so a missing Redis fails fast.
+
+    retry: redis-py 6+ retries a failed command 3 times with backoff by default
+    (about 3.4 s per request when Redis is missing): no retries here."""
     global _redis
     if _redis is None:
         _redis = redis.Redis(
             host=SETTINGS["REDIS_HOST"], port=redis_port(SETTINGS["REDIS_PORT"]),
             password=REDIS_PASSWORD, socket_connect_timeout=1, socket_timeout=1,
-            decode_responses=True,
+            retry=Retry(NoBackoff(), 0), decode_responses=True,
         )
     return _redis
 
