@@ -1,0 +1,18 @@
+# M10 Ex 5 - mTLS only in 'mesh', and only the 'client' identity may GET from web.
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata: {name: default, namespace: mesh}
+spec:
+  mtls: {mode: STRICT}
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata: {name: web-allow-client, namespace: mesh}
+spec:
+  selector: {matchLabels: {app: web}}
+  action: ALLOW
+  rules:
+  - from:
+    - source: {principals: ["cluster.local/ns/mesh/sa/client"]}
+    to:
+    - operation: {methods: ["GET"]}

@@ -1,0 +1,10 @@
+# M10 Ex 4 - give up on web after 1 s. Exercise 4.2 adds an injected delay, 4.3 an abort and retries.
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata: {name: web, namespace: mesh}
+spec:
+  hosts: [web.mesh.svc.cluster.local]
+  http:
+  - timeout: 1s
+    route:
+    - destination: {host: web.mesh.svc.cluster.local, subset: v1}
