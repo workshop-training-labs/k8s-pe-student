@@ -1,0 +1,22 @@
+# M7 Ex 4 - scale web between 1 and 6 replicas to keep average CPU at 60% of the request.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: web
+  labels: {app: web, course: k8s-pe}
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: web}
+  minReplicas: 1
+  maxReplicas: 6
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target: {type: Utilization, averageUtilization: 60}
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 0
+      policies: [{type: Pods, value: 2, periodSeconds: 15}]   # at most +2 Pods every 15 s
+    scaleDown:
+      stabilizationWindowSeconds: 60                          # default is 300 s; shorter for the lab
+      policies: [{type: Percent, value: 50, periodSeconds: 30}]

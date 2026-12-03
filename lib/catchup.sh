@@ -14,12 +14,13 @@ cu_context() {            # always work on kind, namespace default
 }
 
 cu_metrics_server() {     # M1 Exercise 6
-  if kubectl -n kube-system get deploy metrics-server >/dev/null 2>&1; then
+  if kubectl -n kube-system get deploy metrics-server >/dev/null 2>&1 && \
+     helm get values metrics-server -n kube-system 2>/dev/null | grep -q -- --kubelet-insecure-tls; then
     say "Metrics Server already installed"
   else
     say "installing Metrics Server from ~/lab/charts"
     helm upgrade --install metrics-server "$HOME"/lab/charts/metrics-server-*.tgz \
-      --namespace kube-system --set 'args={--kubelet-insecure-tls}' --wait >/dev/null
+      --namespace kube-system --reset-values --set 'args={--kubelet-insecure-tls}' --wait >/dev/null
   fi
 }
 
