@@ -212,6 +212,7 @@ kubectl scale deployment hello --replicas=3
 ```bash
 cd ~/lab/course/app/web
 podman build -t localhost/web:1.1 --build-arg VERSION=1.1 .   # fast: layers are cached
+podman images localhost/web                 # 1.0 and 1.1: different IMAGE IDs
 rm -f /tmp/web-1.1.tar && podman save localhost/web:1.1 -o /tmp/web-1.1.tar && kind load image-archive /tmp/web-1.1.tar --name lab
 cd ~/lab/work/m2
 
