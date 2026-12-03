@@ -1,0 +1,50 @@
+# M8 - a Redis list as a job queue, and a worker that takes one job every 2 seconds.
+# (No password: this Redis lives only inside the module and is deleted at the end.)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: queue
+  labels: {app: queue, course: k8s-pe}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: queue}}
+  template:
+    metadata: {labels: {app: queue}}
+    spec:
+      containers:
+      - name: redis
+        image: docker.io/library/redis:7
+        ports: [{containerPort: 6379}]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: queue
+  labels: {app: queue, course: k8s-pe}
+spec:
+  selector: {app: queue}
+  ports: [{port: 6379, targetPort: 6379}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+  labels: {app: worker, course: k8s-pe}
+spec:
+  replicas: 0                       # KEDA decides
+  selector: {matchLabels: {app: worker}}
+  template:
+    metadata: {labels: {app: worker}}
+    spec:
+      terminationGracePeriodSeconds: 5
+      containers:
+      - name: worker
+        image: docker.io/library/redis:7      # only for redis-cli
+        command: ["sh", "-c"]
+        args:
+        - |
+          while true; do
+            job=$(redis-cli -h queue BLPOP jobs 5 | tail -1)
+            [ -n "$job" ] && { echo "$(date +%T) $(hostname) processing $job"; sleep 2; }
+          done
+        resources: {requests: {cpu: 10m, memory: 16Mi}}
