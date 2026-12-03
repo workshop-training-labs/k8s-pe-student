@@ -142,7 +142,7 @@ The client's own proxy holds the 80/20 split. A **DestinationRule** defines *wha
 cat 03-resilience.yaml
 kubectl apply -f 03-resilience.yaml
 for d in 0.5 2; do $C curl -s -o /dev/null -w "delay=$d: %{http_code} after %{time_total}s\n" "web/api/info?delay=$d"; done
-kubectl -n mesh logs deploy/client -c istio-proxy --tail=5 | grep ' 504 '
+kubectl -n mesh logs deploy/client -c istio-proxy --tail=10 | grep ' 504 UT'
 ```
 
 **Expected:**
@@ -153,7 +153,7 @@ delay=2: 504 after 1.001448s
 […] "GET /api/info?delay=2 HTTP/1.1" 504 UT response_timeout - "-" 0 24 999 - …
 ```
 
-The **client's** proxy gave up after 1 second and answered `504` itself; the response flag `UT` means upstream timeout. Without the timeout, the caller would wait as long as the slowest Pod.
+(If the log line isn't there yet, run the command again: Envoy writes its access log about once a second.) The **client's** proxy gave up after 1 second and answered `504` itself; the response flag `UT` means upstream timeout. Without the timeout, the caller would wait as long as the slowest Pod.
 
 **4.2 Inject a delay.** Fault injection tests how callers cope with a slow dependency, without touching the dependency:
 
@@ -274,4 +274,5 @@ kubectl get mutatingwebhookconfigurations,validatingwebhookconfigurations | grep
 | `503` with `NC` or `NR` | route points at a missing subset or host | `istioctl analyze -n mesh` |
 | `403 RBAC: access denied` | AuthorizationPolicy doesn't allow this identity or method | `kubectl -n mesh get authorizationpolicy -o yaml` |
 | `outsider` still gets `200` after STRICT | policy not applied yet (a few seconds) | wait 10 s and retry |
+| `client` POST still gets `405` after `04-security.yaml` | the AuthorizationPolicy hasn't reached web's proxies yet (it can take longer than the PeerAuthentication) | wait 10 s and retry |
 | Later modules' Pods get sidecars | Istio not fully removed | `istioctl uninstall --purge -y`; delete leftover webhooks |
