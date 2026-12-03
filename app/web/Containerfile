@@ -18,6 +18,9 @@ ENV APP_VERSION=${VERSION} \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1
 WORKDIR /app
+# RUN with the build arg makes VERSION part of the layer cache key: Podman 5.8 reused an
+# ENV-only layer when only --build-arg changed, so web:1.1 came out identical to web:1.0.
+RUN echo "${VERSION}" > /app/VERSION
 COPY --from=build /install /usr/local
 COPY app/ ./app/
 # any UID works on Kubernetes; 10001 is not root and owns nothing in the image
