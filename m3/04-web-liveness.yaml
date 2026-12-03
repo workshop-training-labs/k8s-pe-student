@@ -28,7 +28,7 @@ spec:
           periodSeconds: 5
           failureThreshold: 3
         env:
-        - {name: STARTUP_DELAY, value: "15"}
+        - {name: STARTUP_DELAY, value: "8"}
         - {name: REDIS_HOST, value: redis}
         - {name: REDIS_PORT, value: "6379"}     # explicit: service links would inject tcp://...
         - name: REDIS_PASSWORD
