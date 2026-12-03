@@ -2,6 +2,8 @@
 
 Everything you need for the hands-on labs. It is already on your lab VM in `~/lab/course`.
 
+> **Day 1, first 15 minutes: [START-HERE.md](START-HERE.md)** (connect to your lab VM, activate your Red Hat Developer Sandbox for Module 4).
+
 ## Lab guides
 
 | Day | Module | Guide |
