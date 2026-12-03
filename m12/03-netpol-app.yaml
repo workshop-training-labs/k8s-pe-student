@@ -12,7 +12,12 @@ spec:
     metadata: {labels: {app: backend, tier: backend}}
     spec:
       containers:
-      - {name: redis, image: docker.io/library/redis:7, ports: [{containerPort: 6379}]}
+      - name: redis
+        image: docker.io/library/redis:7
+        ports: [{containerPort: 6379}]
+        readinessProbe:                # Ready only once Redis listens, so 'rollout status' means "reachable"
+          tcpSocket: {port: 6379}
+          periodSeconds: 2
 ---
 apiVersion: v1
 kind: Service
