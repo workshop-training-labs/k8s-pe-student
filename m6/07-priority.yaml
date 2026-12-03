@@ -1,0 +1,47 @@
+# M6 Ex 7 - two priority classes. CPU_M is replaced by the guide with a share of lab-worker3's CPU.
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata: {name: lab-low}
+value: 1000
+description: "M6: best-effort batch, may be preempted"
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata: {name: lab-high}
+value: 100000
+description: "M6: customer-facing, preempts lab-low"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: low
+  labels: {course: k8s-pe}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: low}}
+  template:
+    metadata: {labels: {app: low}}
+    spec:
+      priorityClassName: lab-low
+      nodeSelector: {kubernetes.io/hostname: lab-worker3}
+      containers:
+      - name: pause
+        image: docker.io/library/busybox:latest
+        imagePullPolicy: IfNotPresent
+        command: ["sleep", "infinity"]
+        resources: {requests: {cpu: LOW_CPU}}
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: high
+  labels: {course: k8s-pe}
+spec:
+  priorityClassName: lab-high
+  nodeSelector: {kubernetes.io/hostname: lab-worker3}
+  containers:
+  - name: pause
+    image: docker.io/library/busybox:latest
+    imagePullPolicy: IfNotPresent
+    command: ["sleep", "infinity"]
+    resources: {requests: {cpu: HIGH_CPU}}
