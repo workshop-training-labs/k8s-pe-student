@@ -77,4 +77,5 @@ spec:
       containers:
       - name: curl
         image: docker.io/curlimages/curl:latest
+        imagePullPolicy: IfNotPresent      # pre-loaded; ':latest' would otherwise pull every time
         command: ["sleep", "infinity"]
