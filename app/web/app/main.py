@@ -135,7 +135,10 @@ main{{padding:16px 32px}} td{{padding:2px 16px 2px 0}} .err{{color:#c53030}}
 
 
 @app.get("/api/info")
-def api_info():
+def api_info(delay: float = 0):
+    """?delay=2 answers 2 s late (max 10 s): a slow upstream for M10's timeouts."""
+    if delay > 0:
+        time.sleep(min(delay, 10.0))
     hits, error = count_hit()
     return info(hits, error)
 
