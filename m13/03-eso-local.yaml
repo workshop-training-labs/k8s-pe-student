@@ -1,0 +1,47 @@
+# M13 Ex 3 - External Secrets on kind. The "secret manager" here is a separate namespace,
+# vault-sim, read through ESO's Kubernetes provider: the same objects as with OCI Vault (Ex 4).
+apiVersion: v1
+kind: Namespace
+metadata: {name: vault-sim, labels: {course: k8s-pe}}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: eso-reader, namespace: default}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: secret-reader, namespace: vault-sim}
+rules:
+- {apiGroups: [""], resources: ["secrets"], verbs: ["get", "list", "watch"]}
+- {apiGroups: ["authorization.k8s.io"], resources: ["selfsubjectrulesreviews"], verbs: ["create"]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: eso-reader, namespace: vault-sim}
+subjects: [{kind: ServiceAccount, name: eso-reader, namespace: default}]
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: secret-reader}
+---
+apiVersion: external-secrets.io/v1
+kind: SecretStore
+metadata: {name: vault-sim, namespace: default}
+spec:
+  provider:
+    kubernetes:
+      remoteNamespace: vault-sim
+      server:
+        caProvider: {type: ConfigMap, name: kube-root-ca.crt, key: ca.crt}
+      auth:
+        serviceAccount: {name: eso-reader}
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata: {name: redis-auth, namespace: default}
+spec:
+  refreshInterval: 15s
+  secretStoreRef: {name: vault-sim, kind: SecretStore}
+  target:
+    name: redis-auth                 # the Kubernetes Secret ESO creates and owns
+    creationPolicy: Owner
+  data:
+  - secretKey: REDIS_PASSWORD
+    remoteRef: {key: shop-redis, property: password}
