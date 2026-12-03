@@ -1,0 +1,42 @@
+# M3 Ex 1.2 - the web tier with NO probes. STARTUP_DELAY makes the app wait
+# 15 s before it opens port 8080, like a real app loading data or warming caches.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  labels: {app: web}
+spec:
+  replicas: 3
+  selector:
+    matchLabels: {app: web}
+  template:
+    metadata:
+      labels: {app: web}
+    spec:
+      containers:
+      - name: web
+        image: localhost/web:1.0
+        imagePullPolicy: IfNotPresent
+        ports:
+        - {name: http, containerPort: 8080}
+        env:
+        - {name: STARTUP_DELAY, value: "15"}
+        - {name: REDIS_HOST, value: redis}
+        - {name: REDIS_PORT, value: "6379"}     # explicit: service links would inject tcp://...
+        - name: REDIS_PASSWORD
+          valueFrom:
+            secretKeyRef: {name: redis-auth, key: REDIS_PASSWORD}
+        - name: POD_NAME
+          valueFrom: {fieldRef: {fieldPath: metadata.name}}
+        - name: NODE_NAME
+          valueFrom: {fieldRef: {fieldPath: spec.nodeName}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web-nodeport                # from the VM: http://localhost:30080
+spec:
+  type: NodePort
+  selector: {app: web}
+  ports:
+  - {name: http, port: 80, targetPort: http, nodePort: 30080}

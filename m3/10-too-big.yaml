@@ -1,0 +1,13 @@
+# M3 Ex 2.5 - asks for more CPU than any node can offer (each kind node reports
+# 4 CPUs). The scheduler never places it: requests are a promise, not a hope.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: too-big
+spec:
+  containers:
+  - name: web
+    image: localhost/web:1.0
+    imagePullPolicy: IfNotPresent
+    resources:
+      requests: {cpu: "6", memory: 128Mi}

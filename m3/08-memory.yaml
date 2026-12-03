@@ -1,0 +1,14 @@
+# M3 Ex 2.3 - a 160 MiB memory limit. The app uses about 50 MiB idle;
+# POST /chaos/alloc makes it hold more until the kernel's OOM killer steps in.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: mem-demo
+spec:
+  containers:
+  - name: web
+    image: localhost/web:1.0
+    imagePullPolicy: IfNotPresent
+    resources:
+      requests: {cpu: 100m, memory: 160Mi}
+      limits:   {cpu: "1", memory: 160Mi}

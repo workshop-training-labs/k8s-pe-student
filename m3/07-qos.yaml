@@ -1,0 +1,40 @@
+# M3 Ex 2.2 - the same container three ways. The QoS class is not set anywhere:
+# Kubernetes derives it from requests and limits.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: qos-guaranteed            # requests == limits for cpu AND memory, every container
+  labels: {app: qos}
+spec:
+  containers:
+  - name: web
+    image: localhost/web:1.0
+    imagePullPolicy: IfNotPresent
+    resources:
+      requests: {cpu: 250m, memory: 128Mi}
+      limits:   {cpu: 250m, memory: 128Mi}
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: qos-burstable             # some request or limit, but not Guaranteed
+  labels: {app: qos}
+spec:
+  containers:
+  - name: web
+    image: localhost/web:1.0
+    imagePullPolicy: IfNotPresent
+    resources:
+      requests: {cpu: 100m, memory: 64Mi}
+      limits:   {memory: 256Mi}
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: qos-besteffort            # no requests, no limits
+  labels: {app: qos}
+spec:
+  containers:
+  - name: web
+    image: localhost/web:1.0
+    imagePullPolicy: IfNotPresent

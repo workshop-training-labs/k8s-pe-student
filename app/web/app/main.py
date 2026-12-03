@@ -6,10 +6,17 @@ Used from M2 to the capstone. It is built to make Kubernetes behaviour visible:
   * GREETING_FILE is read on EVERY request             -> a ConfigMap mounted as a
     volume shows the change after the kubelet syncs it (no restart)
   * /healthz never touches Redis (liveness), /readyz does (readiness) - see M3
+
+Teaching hooks for M3 (off unless you use them; they only affect this one Pod):
+  * STARTUP_DELAY=<seconds>         the process waits before it starts listening (slow start)
+  * POST /chaos/liveness            /healthz answers 500 from now on (a "stuck" process)
+  * POST /chaos/alloc?mb=N          allocate and hold N MiB more memory (hits a memory limit)
+  * POST /chaos/burn?seconds=N      keep one CPU busy for N seconds (hits a CPU limit)
 """
 import html
 import os
 import socket
+import threading
 import time
 
 import redis
@@ -35,8 +42,17 @@ POD = {
     "namespace": os.getenv("POD_NAMESPACE", "unknown"),
 }
 
+# Slow start (M3 startup probes): runs while uvicorn imports the app, before the
+# port is open, so probes see "connection refused" exactly like a slow real app.
+STARTUP_DELAY = float(os.getenv("STARTUP_DELAY", "0") or 0)
+if STARTUP_DELAY > 0:
+    print(f"STARTUP_DELAY: waiting {STARTUP_DELAY:g}s before listening", flush=True)
+    time.sleep(STARTUP_DELAY)
+
 app = FastAPI(title=SETTINGS["APP_TITLE"], docs_url="/docs", redoc_url=None)
 _redis = None
+_live = True          # flipped by POST /chaos/liveness
+_held = []            # memory held by POST /chaos/alloc
 
 
 def redis_port(value):
@@ -127,9 +143,45 @@ def config():
 
 
 @app.get("/healthz")
-def healthz():
+def healthz(response: Response):
     """Liveness: is THIS process able to answer? Deliberately ignores Redis."""
+    if not _live:
+        response.status_code = 500
+        return {"status": "broken", "reason": "POST /chaos/liveness was called"}
     return {"status": "ok"}
+
+
+# --- M3 teaching hooks ---------------------------------------------------------
+@app.post("/chaos/liveness")
+def chaos_liveness():
+    """From now on /healthz returns 500: only a restart brings this Pod back."""
+    global _live
+    _live = False
+    print("CHAOS: liveness broken, /healthz now returns 500", flush=True)
+    return {"healthz": 500, "pod": POD["pod"]}
+
+
+@app.post("/chaos/alloc")
+def chaos_alloc(mb: int = 64):
+    """Allocate and hold `mb` MiB more (touched, so it is really resident)."""
+    mb = max(1, min(mb, 4096))
+    _held.append(bytearray(b"\x01") * (mb * 1024 * 1024))
+    total = sum(len(b) for b in _held) // (1024 * 1024)
+    print(f"CHAOS: holding {total} MiB", flush=True)
+    return {"held_mib": total, "pod": POD["pod"]}
+
+
+@app.post("/chaos/burn")
+def chaos_burn(seconds: int = 60):
+    """Keep one CPU busy for `seconds` in a background thread; returns at once."""
+    seconds = max(1, min(seconds, 600))
+
+    def spin(until):
+        while time.monotonic() < until:
+            pass
+    threading.Thread(target=spin, args=(time.monotonic() + seconds,), daemon=True).start()
+    print(f"CHAOS: burning one CPU for {seconds}s", flush=True)
+    return {"burning_seconds": seconds, "pod": POD["pod"]}
 
 
 @app.get("/readyz")
