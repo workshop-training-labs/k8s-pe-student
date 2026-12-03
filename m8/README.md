@@ -108,7 +108,7 @@ NAME              REFERENCE           TARGETS             MINPODS   MAXPODS   RE
 keda-hpa-worker   Deployment/worker   <unknown>/5 (avg)   1         10        0          9s
 ```
 
-`READY True`: KEDA can reach the queue. `ACTIVE False`: the queue is empty. KEDA created an HPA named `keda-hpa-worker` with `MINPODS 1`: an HPA can't go below 1, so at 0 the HPA is switched off and the KEDA operator itself holds the Deployment at 0.
+For the first few seconds `READY` and `ACTIVE` show `Unknown`; run the command again. `READY True`: KEDA accepted the ScaledObject and built its scaler (it does **not** prove the queue is reachable: see the break-fix). `ACTIVE False`: the queue is empty. KEDA created an HPA named `keda-hpa-worker` with `MINPODS 1`: an HPA can't go below 1, so at 0 the HPA is switched off and the KEDA operator itself holds the Deployment at 0.
 
 **2.3 Put 50 jobs in the queue.** Use two terminals. Predict first: how fast do the workers appear, and how many?
 
@@ -149,13 +149,13 @@ t=51s   0/0    0
 
 Read it in three phases:
 
-1. **Activation, 2 s:** the KEDA operator checks the queue every 5 s (`pollingInterval`) and moves `worker` from 0 to 1 itself.
+1. **Activation, 2-6 s:** the KEDA operator checks the queue every 5 s (`pollingInterval`) and moves `worker` from 0 to 1 itself.
 2. **Scaling, by the HPA:** from 1 upwards it's the HPA's job, at its default pace (at most +4 Pods or double every 15 s): 1, 4, 8, 10. The target is 5 jobs per replica, so 50 jobs means 10.
-3. **Back to zero:** the queue was empty after 26 s, but the HPA only reached 10 at 36 s: it acts on numbers that are already a little old. 30 s (`cooldownPeriod`) after the queue was last non-empty, the operator takes `worker` back to 0.
+3. **Back to zero:** the queue was empty after 26 s (26-30 s in other runs), but the HPA only reached 10 at 36 s: it acts on numbers that are already a little old. 30 s (`cooldownPeriod`) after the queue was last non-empty, the operator takes `worker` back to 0.
 
 Stop the `watch` with Ctrl+C.
 
-**Why it matters:** scale-to-zero is what makes event-driven workloads cheap: nothing runs between bursts. The price is the **cold start**: the first job waits for a Pod to start (2 s here, much longer for big images). Keep `minReplicaCount: 1` when latency matters more than cost.
+**Why it matters:** scale-to-zero is what makes event-driven workloads cheap: nothing runs between bursts. The price is the **cold start**: the first job waits for the next poll plus a Pod start (2-6 s here, much longer for big images). Keep `minReplicaCount: 1` when latency matters more than cost.
 
 **2.4 How KEDA turned "50 jobs" into "10 replicas".**
 
