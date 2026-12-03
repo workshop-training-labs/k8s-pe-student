@@ -1,0 +1,13 @@
+# M5 Ex 2.4 - a container that exits with code 3 after 2 seconds, forever.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: crasher
+  labels: {app: crasher, course: k8s-pe}
+spec:
+  restartPolicy: Always
+  containers:
+  - name: main
+    image: docker.io/library/busybox:latest
+    imagePullPolicy: IfNotPresent
+    command: ["sh", "-c", "echo \"$(date +%T) starting\"; sleep 2; echo 'config missing' >&2; exit 3"]
