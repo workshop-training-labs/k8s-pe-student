@@ -1,0 +1,41 @@
+# M12 Ex 6 - shop namespace: frontend (curl client), backend (redis), and an intruder.
+apiVersion: v1
+kind: Namespace
+metadata: {name: shop, labels: {course: k8s-pe}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: backend, namespace: shop}
+spec:
+  selector: {matchLabels: {app: backend}}
+  template:
+    metadata: {labels: {app: backend, tier: backend}}
+    spec:
+      containers:
+      - name: redis
+        image: docker.io/library/redis:7
+        ports: [{containerPort: 6379}]
+        readinessProbe:                # Ready only once Redis listens, so 'rollout status' means "reachable"
+          tcpSocket: {port: 6379}
+          periodSeconds: 2
+---
+apiVersion: v1
+kind: Service
+metadata: {name: backend, namespace: shop}
+spec:
+  selector: {app: backend}
+  ports: [{port: 6379}]
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: frontend, namespace: shop, labels: {tier: frontend}}
+spec:
+  containers:
+  - {name: c, image: docker.io/library/redis:7, command: ["sleep", "infinity"]}
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: intruder, namespace: shop, labels: {tier: other}}
+spec:
+  containers:
+  - {name: c, image: docker.io/library/redis:7, command: ["sleep", "infinity"]}

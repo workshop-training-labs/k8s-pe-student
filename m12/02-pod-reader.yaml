@@ -1,0 +1,22 @@
+# M12 Ex 4 - a Pod that talks to the API server with its own ServiceAccount token.
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: inspector, namespace: team-a}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: inspector-view, namespace: team-a}
+subjects:
+- {kind: ServiceAccount, name: inspector, namespace: team-a}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: view}   # reuse a built-in ClusterRole, in one namespace
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: inspector, namespace: team-a}
+spec:
+  serviceAccountName: inspector
+  containers:
+  - name: curl
+    image: docker.io/curlimages/curl:latest
+    imagePullPolicy: IfNotPresent     # pre-loaded; ':latest' would otherwise pull every time
+    command: ["sleep", "infinity"]
