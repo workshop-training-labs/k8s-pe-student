@@ -1,0 +1,42 @@
+# M14 Ex 1 - two groups and three people. Passwords are set by the guide (ldappasswd).
+dn: ou=people,dc=shop,dc=lab
+objectClass: organizationalUnit
+ou: people
+
+dn: ou=groups,dc=shop,dc=lab
+objectClass: organizationalUnit
+ou: groups
+
+# cn holds the first name: Keycloak's default LDAP mapper reads firstName from cn, lastName from sn.
+# (LDIF has no end-of-line comments; a '#' after a value becomes part of the value.)
+dn: uid=alice,ou=people,dc=shop,dc=lab
+objectClass: inetOrgPerson
+uid: alice
+cn: Alice
+sn: Admin
+mail: alice@shop.lab
+
+dn: uid=bob,ou=people,dc=shop,dc=lab
+objectClass: inetOrgPerson
+uid: bob
+cn: Bob
+sn: Buyer
+mail: bob@shop.lab
+
+dn: uid=carol,ou=people,dc=shop,dc=lab
+objectClass: inetOrgPerson
+uid: carol
+cn: Carol
+sn: Clerk
+mail: carol@shop.lab
+
+dn: cn=shop-admins,ou=groups,dc=shop,dc=lab
+objectClass: groupOfNames
+cn: shop-admins
+member: uid=alice,ou=people,dc=shop,dc=lab
+
+dn: cn=shop-staff,ou=groups,dc=shop,dc=lab
+objectClass: groupOfNames
+cn: shop-staff
+member: uid=alice,ou=people,dc=shop,dc=lab
+member: uid=carol,ou=people,dc=shop,dc=lab

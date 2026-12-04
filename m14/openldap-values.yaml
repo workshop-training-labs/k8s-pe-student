@@ -1,0 +1,16 @@
+# M14 - OpenLDAP from the pre-pulled openldap-stack-ha chart, sized for one lab VM.
+replicaCount: 1
+replication: {enabled: false}
+ltb-passwd: {enabled: false}            # its image doesn't exist upstream; not part of the lesson
+phpldapadmin: {enabled: false}
+global:
+  ldapDomain: shop.lab                  # base DN dc=shop,dc=lab
+  existingSecret: ldap-admin            # LDAP_ADMIN_PASSWORD and LDAP_CONFIG_ADMIN_PASSWORD, made by the guide
+persistence: {enabled: false}           # data lives as long as the Pod: fine for a lab
+customLdifFiles:                        # replaces the chart's demo seed (ou=users, user01, user02):
+  00-root.ldif: |-                      # start with only the root entry; users.ldif adds the rest
+    dn: dc=shop,dc=lab
+    objectClass: dcObject
+    objectClass: organization
+    o: Shop Lab
+    dc: shop
