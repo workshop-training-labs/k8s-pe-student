@@ -1,0 +1,33 @@
+# M19 - an AppProject for team A: one repo, one namespace, no cluster-wide objects.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: team-a
+  namespace: argocd
+spec:
+  description: Team A may deploy the shop to shop-dev only
+  sourceRepos:
+  - http://gitea.git.svc:3000/student/shop-deploy.git
+  destinations:
+  - server: https://kubernetes.default.svc
+    namespace: shop-dev
+  clusterResourceWhitelist: []        # no Namespaces, ClusterRoles, CRDs...
+  namespaceResourceBlacklist:
+  - {group: "", kind: ResourceQuota}
+  - {group: "", kind: LimitRange}
+---
+# The same chart, aimed at kube-system: the project must refuse it.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: shop-sneaky
+  namespace: argocd
+spec:
+  project: team-a
+  source:
+    repoURL: http://gitea.git.svc:3000/student/shop-deploy.git
+    targetRevision: main
+    path: shop
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kube-system
