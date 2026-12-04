@@ -1,0 +1,20 @@
+# M19 - the shop chart from Git, delivered to shop-dev. Starts with manual sync.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: shop-dev
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: http://gitea.git.svc:3000/student/shop-deploy.git
+    targetRevision: main
+    path: shop
+    helm:
+      releaseName: shop            # objects keep the names from M18: shop-web, shop-redis
+      valueFiles: [values-dev.yaml]
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: shop-dev
+  syncPolicy:
+    syncOptions: [CreateNamespace=true]

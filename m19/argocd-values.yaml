@@ -1,0 +1,17 @@
+# M19 - a small Argo CD for one student: no HA, no notifications, no Dex (SSO is the instructor demo).
+global:
+  domain: localhost
+configs:
+  params:
+    server.insecure: true            # TLS ends at the port-forward; the lab has no ingress
+    timeout.reconciliation: 60s      # look at Git every minute (default 3 min)
+  cm:
+    exec.enabled: false
+dex:
+  enabled: false
+notifications:
+  enabled: false
+applicationSet:
+  replicas: 1
+redis-ha:
+  enabled: false
