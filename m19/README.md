@@ -239,7 +239,8 @@ argocd app history shop-dev | tail -4
 
 ```bash
 kubectl -n argocd patch application shop-dev --type=merge -p '{
-  "spec":{"ignoreDifferences":[{"group":"apps","kind":"Deployment","name":"shop-web","jsonPointers":["/spec/replicas"]}],
+  "spec":{"ignoreDifferences":[{"kind":"Secret","name":"shop-redis","jsonPointers":["/data"]},
+    {"group":"apps","kind":"Deployment","name":"shop-web","jsonPointers":["/spec/replicas"]}],
   "syncPolicy":{"syncOptions":["CreateNamespace=true","RespectIgnoreDifferences=true"]}}}'
 sleep 30
 kubectl -n shop-dev get deploy shop-web

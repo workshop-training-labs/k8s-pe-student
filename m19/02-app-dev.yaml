@@ -16,5 +16,10 @@ spec:
   destination:
     server: https://kubernetes.default.svc
     namespace: shop-dev
+  # Argo CD renders the chart with 'helm template', where the chart's lookup finds nothing:
+  # every render has a new random Redis password. Without these lines each sync would
+  # overwrite the Secret, and Redis (started with the old password) would refuse the web Pods.
+  ignoreDifferences:
+  - {kind: Secret, name: shop-redis, jsonPointers: [/data]}
   syncPolicy:
-    syncOptions: [CreateNamespace=true]
+    syncOptions: [CreateNamespace=true, RespectIgnoreDifferences=true]
