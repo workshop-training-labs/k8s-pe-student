@@ -1,0 +1,13 @@
+# M15 - Keycloak (as in M14) without KC_HOSTNAME: the issuer is the in-cluster address
+# http://keycloak-keycloakx-http.identity.svc, which both the toolbox Pod and APISIX use.
+command: ["/opt/keycloak/bin/kc.sh", "start-dev"]
+database: {vendor: dev-file}
+extraEnv: |
+  - name: KC_BOOTSTRAP_ADMIN_USERNAME
+    value: admin
+  - name: KC_BOOTSTRAP_ADMIN_PASSWORD
+    valueFrom: {secretKeyRef: {name: kc-admin, key: password}}
+http: {relativePath: "/"}
+resources:
+  requests: {cpu: 250m, memory: 768Mi}
+  limits: {memory: 1536Mi}

@@ -1,0 +1,21 @@
+# M15 Ex 4.3 - the same /api/* route, now protected by Keycloak tokens instead of API keys.
+# bearer_only: no login redirect; a valid Bearer token or 401. use_jwks: check the signature
+# with the realm's public keys (no call to Keycloak per request).
+apiVersion: apisix.apache.org/v2
+kind: ApisixRoute
+metadata: {name: shop-api, namespace: shop}
+spec:
+  ingressClassName: apisix
+  http:
+  - name: api
+    match: {hosts: [shop.lab], paths: ["/api/*"]}
+    backends: [{serviceName: web, servicePort: 80}]
+    plugins:
+    - name: openid-connect
+      enable: true
+      config:
+        discovery: http://keycloak-keycloakx-http.identity.svc/realms/shop/.well-known/openid-configuration
+        client_id: shop-cli
+        bearer_only: true
+        use_jwks: true
+        set_userinfo_header: false
