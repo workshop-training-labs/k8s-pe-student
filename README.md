@@ -16,6 +16,7 @@ Everything you need for the hands-on labs. It is already on your lab VM in `~/la
 | 2 | M8 · Event-driven autoscaling with KEDA | [m8/README.md](m8/README.md) |
 | 3 | M9 · Services deep dive and north-south traffic with Gateway API | [m9/README.md](m9/README.md) |
 | 3 | M10 · Istio: architecture, traffic management, resilience and mTLS | [m10/README.md](m10/README.md) |
+| 3 | M11 · Storage: volumes, claims, StorageClasses and StatefulSets | [m11/README.md](m11/README.md) |
 
 More modules are added here as the course goes on. Each module ends with a clean-up step and starts from a small baseline: a running cluster, Metrics Server and the `localhost/web` image. If you fall behind, `lab start mN` brings you to the start of module N.
 
@@ -52,5 +53,6 @@ lab start m3  catch up to the start of a module, only if you're behind
 | `m8/` | M8 | The lab guide, a Redis queue and worker, the queue and cron ScaledObjects |
 | `m9/` | M9 | The lab guide, web v1 and v2 with four Services, a NodePort, the Envoy Gateway setup and routes, the OKE NLB manifest; `setup.sh` (catch-up) |
 | `m10/` | M10 | The lab guide, the mesh app (web v1 and v2, a client), subsets and routes, the timeout, mTLS and authorization policies; `setup.sh` (catch-up) |
+| `m11/` | M11 | The lab guide, a claim and a writer Pod, a PostgreSQL StatefulSet, the break-fix claim |
 | `lib/` | M3 onwards | `catchup.sh`: shared functions for the `mN/setup.sh` catch-up scripts |
 | `app/web/` | M2 onwards | The demo web tier (FastAPI + Redis) and its `Containerfile`; M3 adds the teaching hooks (`STARTUP_DELAY`, `/chaos/*`) |
