@@ -253,15 +253,17 @@ Start from a metric alert ("error rate up"), jump to traces to find the slow or 
 On OKE the agent is the **Oracle Cloud Agent** on each worker node, configured by an OCI Logging **agent configuration** that tails `/var/log/containers/*.log` into a custom log. The instructor shows:
 
 1. **Observability & Management → Logging → Logs**, compartment **oke-lab**: the log group and custom log for the class cluster.
-2. **Log Explorer** (or **Search**) with a query on your namespace, for example `search "<compartment>/<log group>/<log>" | where data.kubernetes.namespace_name = 'student07' | sort by datetime desc`.
+2. **Log Explorer** (or **Search**) with a query on your namespace, for example `search "<compartment>/<log group>/<log>" | where subject = '*_student07_*' | sort by datetime desc`. The OCI agent adds no Kubernetes metadata (unlike Fluent Bit's filter in Exercise 4): the namespace is only in the file name, `subject` = `/var/log/containers/<pod>_<namespace>_<container>-<id>.log`. Each record has `data.message` (the line), `data.stream`, and `source` (the node).
 3. The same request ID found there after the Pod that served it was deleted.
 
 Then run the same search yourself (the instructor gives you the log's path):
 
 ```bash
 oci logging-search search-logs --time-start "$(date -u -d '-15 min' +%FT%TZ)" --time-end "$(date -u +%FT%TZ)" \
-  --search-query "search \"<compartment-ocid>/<log-group-ocid>/<log-ocid>\" | where data.message = '*4711*'"
+  --search-query "search \"<compartment-ocid>/<log-group-ocid>/<log-ocid>\" | where subject = '*_student$NN_*' and data.message = '*4711*'"
 ```
+
+Records arrive a few minutes after the line is written (the agent batches). The class log keeps 30 days.
 
 ## Break-fix challenge
 
