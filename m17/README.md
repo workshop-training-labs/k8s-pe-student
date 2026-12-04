@@ -248,7 +248,7 @@ Start from a metric alert ("error rate up"), jump to traces to find the slow or 
 
 ## Exercise 6: The same pattern on OKE with OCI Logging
 
-> *(decision B, Asad 4 Dec: instructor demo, then each student runs the search for their own namespace. Needs the IAM in handoff/iam/oci-logging-m17-policy.txt.)*
+> The instructor shows this on the class cluster; then you run the search for your own namespace.
 
 On OKE the agent is the **Oracle Cloud Agent** on each worker node, configured by an OCI Logging **agent configuration** that tails `/var/log/containers/*.log` into a custom log. The instructor shows:
 
