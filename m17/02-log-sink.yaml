@@ -1,0 +1,33 @@
+# M17 - a stand-in for a log backend: a second Fluent Bit that receives records
+# over the forward protocol and prints each one as a JSON line. In production this
+# would be OCI Logging, OpenSearch or Loki. Same image as the agent: nothing new to pull.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: log-sink
+  namespace: logging
+  labels: {app: log-sink}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: log-sink}
+  template:
+    metadata:
+      labels: {app: log-sink}
+    spec:
+      containers:
+      - name: fluent-bit
+        image: cr.fluentbit.io/fluent/fluent-bit:5.2.1
+        args: ["-i", "forward", "-o", "stdout", "-p", "format=json_lines", "-f", "1"]
+        ports:
+        - {name: forward, containerPort: 24224}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: log-sink
+  namespace: logging
+spec:
+  selector: {app: log-sink}
+  ports:
+  - {name: forward, port: 24224, targetPort: forward}

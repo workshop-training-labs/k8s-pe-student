@@ -1,0 +1,21 @@
+# M17 - an app that logs one JSON object per line, the way structured logging should look.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: orders
+  namespace: shop
+  labels: {app: orders}
+spec:
+  containers:
+  - name: orders
+    image: docker.io/library/busybox:latest
+    command: ["sh", "-c"]
+    args:
+    - |
+      i=0
+      while true; do
+        i=$((i+1))
+        if [ $((i % 5)) -eq 0 ]; then lvl=error; msg="payment declined"; else lvl=info; msg="order placed"; fi
+        echo "{\"level\":\"$lvl\",\"msg\":\"$msg\",\"order\":$i}"
+        sleep 2
+      done
