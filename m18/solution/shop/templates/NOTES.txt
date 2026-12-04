@@ -1,5 +1,4 @@
 {{ include "shop.fullname" . }} {{ .Values.web.image.tag | default .Chart.AppVersion }} is installed in {{ .Release.Namespace }}.
-Try it from inside the cluster:
-  kubectl -n {{ .Release.Namespace }} run curl --rm -i --restart=Never --image=docker.io/curlimages/curl:latest -- \
-    curl -s http://{{ include "shop.fullname" . }}-web/api/info
+Try it through the API server:
+  kubectl get --raw "/api/v1/namespaces/{{ .Release.Namespace }}/services/{{ include "shop.fullname" . }}-web:80/proxy/api/info"
 Run the chart's test:  helm test {{ .Release.Name }} -n {{ .Release.Namespace }}

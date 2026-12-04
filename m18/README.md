@@ -1,7 +1,5 @@
 # M18 · Helm chart authoring: package the shop once, deploy it everywhere
 
-> **DRAFT by the publisher (claude.ai), 4 Dec 2026. Not yet tested on a lab VM.** The chart in `solution/shop/` passes `helm lint` and `helm template` (Helm 3.19 in the publisher's sandbox). Every **Expected** block marked *(draft)* shows the expected shape; the engine replaces it with real output from a lab VM. File layout for the student repo: this README → `m18/README.md`, `solution/shop/` → `m18/solution/shop/`.
-
 Outline topic 5.2. In M7 you *installed* other people's charts. Now you write one: the Day 1 two-tier shop (web + Redis) becomes a chart with templates, helpers, environment values, a schema, a hook and a test. You install it twice on kind (dev and prod), roll it back, then push it to OCIR as an OCI artifact and install it from there on OKE.
 
 **Time:** about 1 hour 45 minutes.
@@ -29,19 +27,20 @@ helm template demo ./demo | grep -E '^kind:|^# Source'
 sed -n '1,25p' demo/templates/_helpers.tpl
 ```
 
-**Expected** *(draft)*:
+**Expected** (Helm 4.3; the helpers are shortened):
 
 ```
-demo/.helmignore
+Creating demo
 demo/Chart.yaml
-demo/charts/...           (empty folder, for dependencies)
-demo/templates/NOTES.txt
-demo/templates/_helpers.tpl
+demo/.helmignore
 demo/templates/deployment.yaml
+demo/templates/_helpers.tpl
 demo/templates/hpa.yaml
-demo/templates/httproute.yaml     (Helm 4 scaffolds Gateway API; Helm 3 had ingress.yaml)
-demo/templates/service.yaml
+demo/templates/httproute.yaml
+demo/templates/ingress.yaml
+demo/templates/NOTES.txt
 demo/templates/serviceaccount.yaml
+demo/templates/service.yaml
 demo/templates/tests/test-connection.yaml
 demo/values.yaml
 # Source: demo/templates/serviceaccount.yaml
@@ -50,7 +49,18 @@ kind: ServiceAccount
 kind: Service
 # Source: demo/templates/deployment.yaml
 kind: Deployment
+# Source: demo/templates/tests/test-connection.yaml
+kind: Pod
+{{/*
+Expand the name of the chart.
+*/}}
+{{- define "demo.name" -}}
+{{- default .Chart.Name .Values.nameOverride | trunc 63 | trimSuffix "-" }}
+{{- end }}
+…
 ```
+
+Helm 4 scaffolds both an Ingress and a Gateway API HTTPRoute (M9); both are off by default, so neither renders.
 
 `helm template` renders locally: nothing is sent to the cluster. `# Source:` tells you which template produced each object. `_helpers.tpl` holds **named templates** (`define`) that other templates `include`: the name and label logic lives once. Files starting with `_` render nothing on their own. The scaffold is a good reference but too generic for our app, so we write our own.
 
@@ -139,16 +149,16 @@ cp ~/lab/course/m18/solution/shop/templates/tests/test-api.yaml shop/templates/t
 grep -n 'if \|with \|default\|lookup\|checksum\|toYaml' shop/templates/*.yaml
 ```
 
-**Expected** *(draft, excerpt)*:
+**Expected** (excerpt):
 
 ```
 shop/templates/hpa.yaml:1:{{- if .Values.web.autoscaling.enabled }}
 shop/templates/redis.yaml:1:{{- if .Values.redis.enabled }}
 shop/templates/secret.yaml:5:{{- $existing := lookup "v1" "Secret" .Release.Namespace $name }}
 shop/templates/web-deployment.yaml:9:  {{- if not .Values.web.autoscaling.enabled }}
-shop/templates/web-deployment.yaml:24:        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
-shop/templates/web-deployment.yaml:28:      {{- with .Values.imagePullSecrets }}
-shop/templates/web-deployment.yaml:33:        image: "{{ .Values.web.image.repository }}:{{ .Values.web.image.tag | default .Chart.AppVersion }}"
+shop/templates/web-deployment.yaml:23:        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+shop/templates/web-deployment.yaml:25:      {{- with .Values.imagePullSecrets }}
+shop/templates/web-deployment.yaml:31:        image: "{{ .Values.web.image.repository }}:{{ .Values.web.image.tag | default .Chart.AppVersion }}"
 ```
 
 **Flow control** in four forms: `if` (Redis and the HPA are optional), `with` (render a block only when the value is set, and make it `.` inside), `default` (the image tag falls back to appVersion) and `lookup` (read a live object: the Redis password survives upgrades instead of changing every time). The `checksum/config` annotation changes whenever the ConfigMap does, which rolls the Pods: M2 showed that env vars are read only at start.
@@ -162,11 +172,12 @@ kubectl create namespace shop-dev
 helm install shop ./shop -n shop-dev --dry-run=server | head -20
 ```
 
-**Expected** *(draft)*:
+**Expected** (shortened at the end):
 
 ```
 ==> Linting ./shop
 [INFO] Chart.yaml: icon is recommended
+
 1 chart(s) linted, 0 chart(s) failed
 kind: Secret
 kind: ConfigMap
@@ -182,14 +193,17 @@ kind: Pod
     image: docker.io/curlimages/curl:latest
 kind: Job
         image: docker.io/library/busybox:latest
+namespace/shop-dev created
 NAME: shop
+LAST DEPLOYED: Fri Dec  4 16:55:12 2026
 NAMESPACE: shop-dev
 STATUS: pending-install
 REVISION: 1
+DESCRIPTION: Dry run complete
 HOOKS:
 ---
 # Source: shop/templates/tests/test-api.yaml
-...
+…
 ```
 
 Three levels of checking: `lint` finds chart mistakes, `template` shows the YAML (offline, so `lookup` returns nothing), and `--dry-run=server` also asks the API server to validate every object without storing it. Use the last one before any real install.
@@ -211,7 +225,7 @@ helm template shop ./shop -f shop/values-prod.yaml | grep 'replicas:' | tail -1
 helm template shop ./shop -f shop/values-prod.yaml --set web.replicas=4 | grep 'replicas:' | tail -1
 ```
 
-**Expected** *(draft)*:
+**Expected:**
 
 ```
   replicas: 2
@@ -229,7 +243,7 @@ cp ~/lab/course/m18/solution/shop/values.schema.json shop/
 helm template shop ./shop --set web.replica=5 | tail -2
 ```
 
-**Expected** *(draft)*:
+**Expected:**
 
 ```
   replicas: 2
@@ -248,21 +262,24 @@ helm install shop ./shop -n shop-prod --create-namespace -f shop/values-prod.yam
 helm list -A | grep shop
 kubectl -n shop-dev rollout status deploy/shop-web && kubectl -n shop-prod rollout status deploy/shop-web
 for ns in shop-dev shop-prod; do
-  kubectl -n $ns run curl --rm -i --restart=Never --image=docker.io/curlimages/curl:latest -- \
-    curl -s http://shop-web/api/info | jq -c '{title, namespace, redis_ok: (.redis_error == null)}'
+  kubectl get --raw "/api/v1/namespaces/$ns/services/shop-web:80/proxy/api/info" | jq -c '{title, namespace, redis_ok: (.redis_error == null)}'
 done
 ```
 
-**Expected** *(draft)*:
+**Expected** (after each install's NOTES; shortened):
 
 ```
-shop    shop-dev    1   …   deployed   shop-0.1.0   1.0
-shop    shop-prod   1   …   deployed   shop-0.1.0   1.0
+shop    shop-dev    1   2026-12-04 16:55:12.822372736 +0530 IST   deployed   shop-0.1.0   1.0
+shop    shop-prod   1   2026-12-04 16:55:20.856167489 +0530 IST   deployed   shop-0.1.0   1.0
 deployment "shop-web" successfully rolled out
+Waiting for deployment "shop-web" rollout to finish: 0 of 3 updated replicas are available...
+…
 deployment "shop-web" successfully rolled out
 {"title":"Shop (dev)","namespace":"shop-dev","redis_ok":true}
 {"title":"Shop (prod)","namespace":"shop-prod","redis_ok":true}
 ```
+
+`kubectl get --raw …/services/shop-web:80/proxy/…` asks the API server to forward one request to the Service: no curl Pod needed. (In testing, `kubectl run curl --rm -i` finished before kubectl could attach, and its warning text broke `jq`.)
 
 One chart, two releases, both named `shop`, in different namespaces. Each got its own random Redis password.
 
@@ -273,24 +290,30 @@ One chart, two releases, both named `shop`, in different namespaces. Each got it
 ```bash
 P1=$(kubectl -n shop-dev get secret shop-redis -o jsonpath='{.data.REDIS_PASSWORD}')
 kubectl -n shop-dev get jobs -w &
-helm upgrade shop ./shop -n shop-dev -f shop/values-dev.yaml --set web.title="Shop (dev, v2)"
+helm upgrade shop ./shop -n shop-dev -f shop/values-dev.yaml --set web.title="Shop (dev v2)"
 kill %1
+kubectl -n shop-dev rollout status deploy/shop-web
 P2=$(kubectl -n shop-dev get secret shop-redis -o jsonpath='{.data.REDIS_PASSWORD}')
 [ "$P1" = "$P2" ] && echo "password kept" || echo "password CHANGED"
 kubectl -n shop-dev get pods -l app.kubernetes.io/component=web
 ```
 
-**Expected** *(draft)*:
+**Expected** (the NOTES are left out):
 
 ```
-NAME           STATUS     COMPLETIONS   DURATION   AGE
-shop-migrate   Running    0/1           0s         0s
-shop-migrate   Complete   1/1           5s         5s
+NAME           STATUS    COMPLETIONS   DURATION   AGE
+shop-migrate   Running   0/1                      0s
+shop-migrate   Running   0/1           6s         6s
+shop-migrate   SuccessCriteriaMet   0/1           7s         7s
+shop-migrate   Complete             1/1           7s         7s
 Release "shop" has been upgraded. Happy Helming!
+deployment "shop-web" successfully rolled out
 password kept
 NAME                        READY   STATUS    RESTARTS   AGE
-shop-web-7d9c…              1/1     Running   0          8s
+shop-web-546bcf7f8d-kt7pb   1/1     Running   0          10s
 ```
+
+No comma in the title: `--set` splits on commas (`Shop (dev, v2)` fails with `key " v2)" has no value`). For a value with commas, escape them (`\,`) or put it in a values file.
 
 The **hook** (`helm.sh/hook: pre-install,pre-upgrade`) ran the migrate Job *before* the new manifests were applied, and Helm waited for it; `hook-succeeded` then deleted it. The Pod is new because the checksum annotation changed. `lookup` kept the Redis password: without it, every upgrade would generate a new one, and the web Pods and Redis would disagree.
 
@@ -304,21 +327,21 @@ helm history shop -n shop-dev
 kubectl -n shop-dev get cm shop-web -o jsonpath='{.data.APP_TITLE}'; echo
 ```
 
-**Expected** *(draft)*:
+**Expected** (shortened):
 
 ```
-NAME: shop
-…
 TEST SUITE:     shop-test-api
+Last Started:   Fri Dec  4 16:56:20 2026
+Last Completed: Fri Dec  4 16:56:23 2026
 Phase:          Succeeded
-REVISION  STATUS      CHART       APP VERSION  DESCRIPTION
-1         superseded  shop-0.1.0  1.0          Install complete
-2         deployed    shop-0.1.0  1.0          Upgrade complete
+REVISION  UPDATED                   STATUS      CHART       APP VERSION  DESCRIPTION
+1         Fri Dec  4 16:55:12 2026  superseded  shop-0.1.0  1.0          Install complete
+2         Fri Dec  4 16:56:11 2026  deployed    shop-0.1.0  1.0          Upgrade complete
 Rollback was a success! Happy Helming!
-REVISION  STATUS      CHART       APP VERSION  DESCRIPTION
-1         superseded  shop-0.1.0  1.0          Install complete
-2         superseded  shop-0.1.0  1.0          Upgrade complete
-3         deployed    shop-0.1.0  1.0          Rollback to 1
+REVISION  UPDATED                   STATUS      CHART       APP VERSION  DESCRIPTION
+1         Fri Dec  4 16:55:12 2026  superseded  shop-0.1.0  1.0          Install complete
+2         Fri Dec  4 16:56:11 2026  superseded  shop-0.1.0  1.0          Upgrade complete
+3         Fri Dec  4 16:56:24 2026  deployed    shop-0.1.0  1.0          Rollback to 1
 Shop (dev)
 ```
 
@@ -327,17 +350,17 @@ A rollback is a new revision (3) with revision 1's manifests. Helm keeps each re
 ## Exercise 5: Dependencies, read in a real chart
 
 ```bash
-helm show chart ~/lab/charts/argo-cd-*.tgz | sed -n '/^dependencies/,$p'
+helm show chart ~/lab/charts/argo-cd-*.tgz | grep -A4 '^dependencies'
 ```
 
-**Expected** *(draft)*:
+**Expected:**
 
 ```
 dependencies:
 - condition: redis-ha.enabled
   name: redis-ha
   repository: https://dandydeveloper.github.io/charts/
-  version: 4.x.x
+  version: 4.38.0
 ```
 
 A chart can depend on other charts, each switched on by a `condition` value. `helm dependency update` downloads them into `charts/` and pins them in `Chart.lock`. Our chart keeps Redis as its own template instead: a dependency is worth it when someone else maintains the subchart. You'll install this Argo CD chart in M19.
@@ -431,13 +454,23 @@ helm upgrade shop ./shop -n shop-dev -f shop/values-dev.yaml
 
 <details><summary>Answer</summary>
 
-*(draft)*
-
 ```
+Error: UPGRADE FAILED: YAML parse error on shop/templates/web-deployment.yaml: error converting YAML to JSON: yaml: line 24: mapping values are not allowed in this context
 [ERROR] templates/web-deployment.yaml: unable to parse YAML: error converting YAML to JSON: yaml: line 24: mapping values are not allowed in this context
 ```
 
-The Pod template's labels are indented 4 instead of 8, so they land at the wrong level of the YAML tree. The line number is in the *rendered* output, not in the template: `--debug` shows that output. Fix: `sed -i '0,/nindent 4$/s//nindent 8/' shop/templates/web-deployment.yaml` (or copy the file from `solution/` again), then `helm lint ./shop` and upgrade.
+`--debug` shows the rendered Pod template:
+
+```
+  template:
+    metadata:
+      labels:
+    app.kubernetes.io/name: shop
+    app.kubernetes.io/instance: shop
+        app.kubernetes.io/component: web
+```
+
+The selector labels are indented 4 instead of 8, so they land at the wrong level of the YAML tree. The line number (24) is in the *rendered* output, not in the template (line 19). Fix: change that `nindent 4` back to `nindent 8` (line 19), or copy the file from `solution/` again: `cp ~/lab/course/m18/solution/shop/templates/web-deployment.yaml shop/templates/`. Then `helm lint ./shop` and upgrade. (Don't search for the first `nindent 4`: line 6, the object's own labels, correctly uses 4.)
 
 </details>
 
