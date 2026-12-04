@@ -467,7 +467,7 @@ In real life the Application itself lives in Git too (app-of-apps), so this typo
 
 ```bash
 kubectl -n argocd delete application shop-sneaky
-argocd app delete shop-dev --cascade --yes
+argocd app delete shop-dev --cascade --yes --wait
 kill %1 %2 2>/dev/null; pkill -f '[p]ort-forward svc/(gitea|argocd-server)' || true
 helm uninstall argocd -n argocd --wait
 kubectl delete namespace argocd git shop-dev
@@ -492,7 +492,7 @@ customresourcedefinition.apiextensions.k8s.io "applications.argoproj.io" deleted
 Logged out from 'port-forward'
 ```
 
-`--cascade` deleted the shop's objects with the Application; then Argo CD, Gitea and their CRDs went (Helm keeps CRDs, hence the last delete). Keep `~/lab/work/m19/shop-deploy/`: M20 starts from it.
+`--cascade` deleted the shop's objects with the Application, and `--wait` waited for that: Argo CD must still be running to finish it. (Without `--wait`, `helm uninstall` removed the controller first, the Application kept its `resources-finalizer.argocd.argoproj.io`, and namespace `argocd` hung in `Terminating`.) then Argo CD, Gitea and their CRDs went (Helm keeps CRDs, hence the last delete). Keep `~/lab/work/m19/shop-deploy/`: M20 starts from it.
 
 ## Troubleshooting
 
@@ -507,4 +507,5 @@ Logged out from 'port-forward'
 | `ComparisonError` | wrong path, branch or values file name | read the condition message; fix the Application |
 | Replicas flap | HPA and Git both own `spec.replicas` | Exercise 5 |
 | `rollback cannot be initiated when auto-sync is enabled` | by design | prefer `git revert`; or `argocd app set shop-dev --sync-policy none` first |
+| Namespace `argocd` stuck in `Terminating` | an Application still has its finalizer and the controller is gone | `kubectl -n argocd patch application shop-dev --type=json -p '[{"op":"remove","path":"/metadata/finalizers"}]'` |
 | `helm list` shows nothing | expected: Argo CD renders with Helm but doesn't create Helm releases | look at the Application instead |
