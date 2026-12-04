@@ -1,0 +1,12 @@
+# M16 - a small cluster on the PREVIOUS Kubernetes minor (v1.35), to upgrade by hand to v1.36.
+# Two workers, so a drained worker's Pods have somewhere to go. Created next to 'lab'.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: upg
+nodes:
+- role: control-plane
+  image: docker.io/kindest/node:v1.35.8
+- role: worker
+  image: docker.io/kindest/node:v1.35.8
+- role: worker
+  image: docker.io/kindest/node:v1.35.8
