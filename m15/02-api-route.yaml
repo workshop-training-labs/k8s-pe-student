@@ -1,0 +1,26 @@
+# M15 Ex 3 - /api/* needs an API key and allows 5 requests a minute per consumer.
+# The page (/) stays open: it is served by the Ingress from Exercise 2.
+apiVersion: apisix.apache.org/v2
+kind: ApisixRoute
+metadata: {name: shop-api, namespace: shop}
+spec:
+  ingressClassName: apisix
+  http:
+  - name: api
+    match: {hosts: [shop.lab], paths: ["/api/*"]}
+    backends: [{serviceName: web, servicePort: 80}]
+    plugins:
+    - name: key-auth
+      enable: true
+    - name: limit-count
+      enable: true
+      config: {count: 5, time_window: 60, rejected_code: 429, key_type: var, key: consumer_name, show_limit_quota_header: true}
+---
+apiVersion: apisix.apache.org/v2
+kind: ApisixConsumer
+metadata: {name: partner, namespace: shop}
+spec:
+  ingressClassName: apisix
+  authParameter:
+    keyAuth:
+      secretRef: {name: partner-key}           # the key lives in a Secret (field "key"), not here
