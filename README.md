@@ -24,6 +24,8 @@ Everything you need for the hands-on labs. It is already on your lab VM in `~/la
 | 4 | M16 · Upgrades and patching | [m16/README.md](m16/README.md) |
 | 5 | M17 · Logging: from `kubectl logs` to a log pipeline | [m17/README.md](m17/README.md) |
 | 5 | M18 · Helm chart authoring | [m18/README.md](m18/README.md) |
+| 5 | M19 · GitOps with Argo CD | [m19/README.md](m19/README.md) |
+| 5 | M20 · Capstone: how the tools fit together | [m20/README.md](m20/README.md) |
 
 More modules are added here as the course goes on. Each module ends with a clean-up step and starts from a small baseline: a running cluster, Metrics Server and the `localhost/web` image. If you fall behind, `lab start mN` brings you to the start of module N.
 
@@ -68,5 +70,7 @@ lab start m3  catch up to the start of a module, only if you're behind
 | `m16/` | M16 | The lab guide, a v1.35 cluster definition, an app with a PodDisruptionBudget, manifests with removed APIs |
 | `m17/` | M17 | The lab guide, three web replicas, a log sink, Fluent Bit values and a JSON-logging Pod |
 | `m18/` | M18 | The lab guide and the finished shop chart (`solution/shop/`) |
+| `m19/` | M19 | The lab guide, Gitea, Argo CD values, the shop Application and an AppProject |
+| `m20/` | M20 | The lab guide, the shop Application (automated) and its front door (certificate, TLS, token route) |
 | `lib/` | M3 onwards | `catchup.sh`: shared functions for the `mN/setup.sh` catch-up scripts |
 | `app/web/` | M2 onwards | The demo web tier (FastAPI + Redis) and its `Containerfile`; M3 adds the teaching hooks (`STARTUP_DELAY`, `/chaos/*`) |
