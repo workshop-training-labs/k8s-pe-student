@@ -15,6 +15,7 @@ lab status
 lab start m9                       # makes sure localhost/web:1.0 and 1.1 are current and in kind
 podman images localhost/web        # 1.0 and 1.1 with different IMAGE IDs
 kubectl config get-contexts        # kind-lab (current) and oke
+lab images m9                      # load Envoy Gateway's pre-pulled images into kind (about 1 min)
 cp -r ~/lab/course/m9 ~/lab/work/ && cd ~/lab/work/m9
 ```
 

@@ -402,6 +402,7 @@ lab status
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
+| `kubectl run probe … --rm -i` prints nothing | the curl Pod finished before kubectl attached to it | run the same command again |
 | `curl -X POST .../chaos/...` returns `{"detail":"Not Found"}` | your `localhost/web:1.0` was built before 3 Dec | `lab update`, then `lab start m3` (it rebuilds and reloads the image) |
 | All web Pods `0/1`, 0 restarts | readiness fails: Redis down, or the `redis-auth` Secret is missing in `m3` | `kubectl get pods,secret`; `kubectl describe pod -l app=web \| grep -A2 Readiness`; redo 1.1 |
 | `kubectl port-forward` stops at once, or curl gets `Connection refused` on 8081/8082 | the app wasn't listening yet; port-forward exits on the first refused connection | `kubectl wait --for=condition=Ready pod/<name>`, then start the port-forward again |
