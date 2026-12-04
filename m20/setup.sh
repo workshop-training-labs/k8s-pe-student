@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# lab start m20 - DRAFT (publisher, 4 Dec 2026; untested). The capstone's platform, from scratch:
+# lab start m20 - The capstone's platform, from scratch:
 # Metrics Server, web images 1.0 and 1.1, cert-manager + lab CA, APISIX, Keycloak (realm shop,
 # client shop-cli, user alice), Fluent Bit + log sink, Gitea (user student, empty repo shop-deploy)
-# and Argo CD. Students deliver and wire the app themselves. Safe to run twice. Takes 8-12 minutes.
+# and Argo CD. Students deliver and wire the app themselves. Safe to run twice. Takes about 3 minutes (tested 4 Dec: 148 s).
 source "$(dirname "$0")/../lib/catchup.sh"
 C="$COURSE"
 cu_context
@@ -34,9 +34,9 @@ $KC config credentials --server http://localhost:8080 --realm master --user admi
   --password "$(kubectl -n identity get secret kc-admin -o jsonpath='{.data.password}' | base64 -d)" >/dev/null 2>&1
 if ! $KC get realms/shop >/dev/null 2>&1; then
   say "Keycloak realm shop, client shop-cli, user alice"
-  $KC create realms -s realm=shop -s enabled=true >/dev/null
-  $KC create clients -r shop -s clientId=shop-cli -s publicClient=true -s directAccessGrantsEnabled=true -s standardFlowEnabled=false >/dev/null
-  $KC create users -r shop -s username=alice -s enabled=true -s email=alice@shop.lab -s emailVerified=true -s firstName=Alice -s lastName=Admin >/dev/null
+  $KC create realms -s realm=shop -s enabled=true >/dev/null 2>&1
+  $KC create clients -r shop -s clientId=shop-cli -s publicClient=true -s directAccessGrantsEnabled=true -s standardFlowEnabled=false >/dev/null 2>&1
+  $KC create users -r shop -s username=alice -s enabled=true -s email=alice@shop.lab -s emailVerified=true -s firstName=Alice -s lastName=Admin >/dev/null 2>&1
   $KC set-password -r shop --username alice --new-password Shop-alice-2026 >/dev/null
 fi
 
