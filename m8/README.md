@@ -15,6 +15,7 @@ All outputs below are real: a lab VM with a fresh kind cluster, 3 December 2026.
 ```bash
 lab status
 kubectl get ns keda 2>/dev/null || echo "no keda yet"
+lab images m8                      # load KEDA's pre-pulled images into kind (about 1 min)
 cp -r ~/lab/course/m8 ~/lab/work/ && cd ~/lab/work/m8
 ```
 
