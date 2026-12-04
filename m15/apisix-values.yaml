@@ -1,0 +1,15 @@
+# M15 - APISIX gateway + its Ingress Controller, no etcd: the controller pushes the whole
+# configuration to APISIX through the Admin API (API-driven standalone mode).
+apisix:
+  deployment:
+    role_traditional: {config_provider: yaml}   # config in memory, sent by the controller
+  ssl: {enabled: true}                          # HTTPS listener on 9443
+etcd: {enabled: false}
+service:
+  type: NodePort                                # kind maps 30080 and 30443 to the VM
+  http: {enabled: true, servicePort: 80, containerPort: 9080, nodePort: 30080}
+  tls: {servicePort: 443, nodePort: 30443}
+ingress-controller:
+  enabled: true
+  config:
+    provider: {type: apisix-standalone}

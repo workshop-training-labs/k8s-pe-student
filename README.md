@@ -20,6 +20,7 @@ Everything you need for the hands-on labs. It is already on your lab VM in `~/la
 | 4 | M12 · RBAC, ServiceAccounts and NetworkPolicy | [m12/README.md](m12/README.md) |
 | 4 | M13 · TLS with cert-manager, secrets with External Secrets | [m13/README.md](m13/README.md) |
 | 4 | M14 · Identity: OpenLDAP, Keycloak and OIDC | [m14/README.md](m14/README.md) |
+| 4 | M15 · API gateway: APISIX, with TLS and tokens | [m15/README.md](m15/README.md) |
 
 More modules are added here as the course goes on. Each module ends with a clean-up step and starts from a small baseline: a running cluster, Metrics Server and the `localhost/web` image. If you fall behind, `lab start mN` brings you to the start of module N.
 
@@ -60,5 +61,6 @@ lab start m3  catch up to the start of a module, only if you're behind
 | `m12/` | M12 | The lab guide, the deployer ServiceAccount and Role, a Pod that reads the API, the shop app and its NetworkPolicies |
 | `m13/` | M13 | The lab guide, the lab CA issuers, the HTTPS proxy, the External Secrets objects for kind and for OCI Vault |
 | `m14/` | M14 | The lab guide, Helm values for OpenLDAP and Keycloak, the directory's people and groups, and a small OIDC sign-in app |
+| `m15/` | M15 | The lab guide, Helm values for APISIX and Keycloak, the shop's Ingress, API-key, TLS and token routes |
 | `lib/` | M3 onwards | `catchup.sh`: shared functions for the `mN/setup.sh` catch-up scripts |
 | `app/web/` | M2 onwards | The demo web tier (FastAPI + Redis) and its `Containerfile`; M3 adds the teaching hooks (`STARTUP_DELAY`, `/chaos/*`) |
