@@ -174,7 +174,9 @@ The `VERSION` column is the **kubelet's** version; `kubeadm upgrade apply` repla
 kubectl drain upg-control-plane --ignore-daemonsets --delete-emptydir-data
 podman cp ./kubelet upg-control-plane:/usr/bin/kubelet
 podman exec upg-control-plane systemctl restart kubelet
-until kubectl get --raw /readyz >/dev/null 2>&1; do sleep 1; done    # the API server restarts with the kubelet
+sleep 30                                                             # the new kubelet recreates the control-plane Pods
+until kubectl get --raw /readyz >/dev/null 2>&1; do sleep 1; done    # then wait for the new API server
+podman exec upg-control-plane crictl ps --name kube-apiserver
 kubectl uncordon upg-control-plane
 until kubectl get node upg-control-plane | grep -q v1.36.4; do sleep 2; done
 kubectl get nodes
@@ -191,7 +193,7 @@ upg-worker          Ready    <none>          4m9s    v1.35.8
 upg-worker2         Ready    <none>          4m9s    v1.35.8
 ```
 
-**Drain** cordons the node (no new Pods) and evicts its Pods, respecting PodDisruptionBudgets; **uncordon** opens it again. Right after the restart the node may show the old version for a few seconds: the `until` line waits for the kubelet to report in. If a `kubectl` command says `Forbidden` straight after the restart, the API server was still starting: run it again.
+**Drain** cordons the node (no new Pods) and evicts its Pods, respecting PodDisruptionBudgets; **uncordon** opens it again. Right after the restart the node may show the old version for a few seconds: the `until` line waits for the kubelet to report in. The new kubelet recreates the static Pods (API server, etcd, controller manager, scheduler): `crictl ps` shows a kube-apiserver container only seconds old. Without the 30-second wait, `/readyz` can still be answered by the old API server just before it's replaced, and the next commands fail with `Forbidden … cannot list resource "pods"` while the new one loads its permissions. If you see that, wait a few seconds and run the command again.
 
 ## Exercise 4: Upgrade the workers, one at a time
 
