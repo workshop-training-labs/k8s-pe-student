@@ -14,6 +14,7 @@ config:
         Tag               kube.*
         Mem_Buf_Limit     5MB
         Skip_Long_Lines   On
+        Refresh_Interval  5
   filters: |
     [FILTER]
         Name                kubernetes

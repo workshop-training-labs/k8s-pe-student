@@ -1,7 +1,5 @@
 # M17 · Logging: from `kubectl logs` to a log pipeline
 
-> **DRAFT by the publisher (claude.ai), 4 Dec 2026. Not yet tested on a lab VM.** Every **Expected** block marked *(draft)* shows the expected shape; the engine replaces it with real output. It uses only images already in the 4 Dec golden image: `localhost/web:1.0`, curl and busybox, plus `cr.fluentbit.io/fluent/fluent-bit:5.2.1` and the fluent-bit chart in `~/lab/charts`. Exercise 6 (OCI Logging): decision B, instructor demo plus a student search; needs Asad's IAM (handoff/iam/oci-logging-m17-policy.txt).
-
 Outline topic 5.1. You find one failing request among three replicas with label-based `kubectl logs`, read a crashed container's previous logs, look at the log files on the node and how they rotate, then build the cluster-level pattern: Fluent Bit on every node, adding Kubernetes metadata and shipping to a backend. Finally you see the same pattern on OKE with OCI Logging.
 
 **Time:** about 1 hour 45 minutes.
@@ -36,7 +34,7 @@ kubectl -n shop wait --for=condition=Ready pod/toolbox --timeout=60s
 kubectl -n shop exec toolbox -- sh -c 'for i in $(seq 30); do curl -s -o /dev/null http://web/api/info; done; curl -s -o /dev/null -w "%{http_code}\n" http://web/api/orders/4711'
 ```
 
-**Expected** *(draft)*:
+**Expected:**
 
 ```
 deployment "web" successfully rolled out
@@ -47,21 +45,23 @@ pod/toolbox condition met
 
 One request out of 31 failed. A user reports it: "order 4711 gave me an error". Which Pod served it?
 
-**1.2 Search by label.** Predict first: `kubectl logs -l app=web | grep 4711`: will it find the line?
+**1.2 Search by label.** Predict first: `kubectl logs -l app=web | grep -c 'GET /api/info'`: will it count all 30 requests?
 
 ```bash
 kubectl -n shop logs -l app=web | grep -c 'GET /api/info'
 kubectl -n shop logs -l app=web --tail=-1 | grep -c 'GET /api/info'
-kubectl -n shop logs -l app=web --tail=-1 --prefix | grep 4711
+kubectl -n shop logs -l app=web --tail=-1 --prefix | grep 'orders/4711'
 ```
 
-**Expected** *(draft)*:
+**Expected** (your Pod names, IPs and the first count differ):
 
 ```
-30                 (or fewer: see below)
+27
 30
-[pod/web-6c9f7d8b5d-x2k4p/web] INFO:     10.244.2.7:41234 - "GET /api/orders/4711 HTTP/1.1" 404 Not Found
+[pod/web-6c7bf746f6-gd6nw/web] INFO:     10.244.2.149:47248 - "GET /api/orders/4711 HTTP/1.1" 404 Not Found
 ```
+
+Search for `orders/4711`, not just `4711`: in testing, a bare `4711` also matched a client port (`10.244.2.149:47110`). Narrow searches are a habit worth having.
 
 With a selector, `kubectl logs` shows only the **last 10 lines per Pod** unless you pass `--tail=-1`. On a busy service the line you want is often older than that. `--prefix` names the Pod and container on each line. The access-log line shows the caller's IP (the toolbox Pod), the path and the status.
 
@@ -74,7 +74,16 @@ kubectl -n shop exec toolbox -- curl -s -o /dev/null http://web/api/orders/4712
 sleep 2; kill %1
 ```
 
-**Expected** *(draft)*: three lines with RFC 3339 timestamps, then the 4712 request appears live from one Pod. `--since` and `--since-time` cut by time; `-f` follows (a selector follows at most 5 Pods unless you raise `--max-log-requests`); `-c` picks a container in a multi-container Pod.
+**Expected:**
+
+```
+2026-12-04T11:05:54.111595820Z INFO:     10.244.2.149:47228 - "GET /api/info HTTP/1.1" 200 OK
+2026-12-04T11:05:56.415289692Z INFO:     10.244.1.1:47508 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-04T11:06:01.414428312Z INFO:     10.244.1.1:35400 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     10.244.2.149:43612 - "GET /api/orders/4712 HTTP/1.1" 404 Not Found
+```
+
+The timestamps end in `Z`: they're UTC, although your VM's clock shows IST. Containers, kind nodes and OKE nodes log in UTC; convert when you compare with a time someone reports. The 4712 line appeared live from one Pod. `--since` and `--since-time` cut by time; `-f` follows (a selector follows at most 5 Pods unless you raise `--max-log-requests`); `-c` picks a container in a multi-container Pod.
 
 ## Exercise 2: The logs of a container that crashed
 
@@ -88,12 +97,12 @@ sleep 20
 kubectl -n shop get pod $POD
 ```
 
-**Expected** *(draft)*:
+**Expected:**
 
 ```
-{"status":"liveness broken"}
+{"healthz":500,"pod":"web-6c7bf746f6-bp8zl"}
 NAME                   READY   STATUS    RESTARTS      AGE
-web-6c9f7d8b5d-x2k4p   1/1     Running   1 (8s ago)    6m
+web-6c7bf746f6-bp8zl   1/1     Running   1 (13s ago)   38s
 ```
 
 **2.2 Predict, then read.** The kubelet restarted the container. Where is the line that explains why?
@@ -104,15 +113,15 @@ kubectl -n shop logs $POD --previous | grep CHAOS
 kubectl -n shop get events --field-selector involvedObject.name=$POD --sort-by=.lastTimestamp | tail -4
 ```
 
-**Expected** *(draft)*:
+**Expected:**
 
 ```
 0
 CHAOS: liveness broken, /healthz now returns 500
-Warning   Unhealthy   pod/web-…   Liveness probe failed: HTTP probe failed with statuscode: 500
-Normal    Killing     pod/web-…   Container web failed liveness probe, will be restarted
-Normal    Pulled      pod/web-…   Container image "localhost/web:1.0" already present on machine
-Normal    Started     pod/web-…   Started container web
+13s         Normal    Created     pod/web-6c7bf746f6-bp8zl   Container created
+13s         Normal    Started     pod/web-6c7bf746f6-bp8zl   Container started
+13s         Warning   Unhealthy   pod/web-6c7bf746f6-bp8zl   Liveness probe failed: HTTP probe failed with statuscode: 500
+13s         Normal    Killing     pod/web-6c7bf746f6-bp8zl   Container web failed liveness probe, will be restarted
 ```
 
 `kubectl logs` shows the **current** container, which knows nothing about the crash. `--previous` (`-p`) reads the one before; only one previous container is kept. **Events** tell the kubelet's side: the probe failed, the container was killed. Events are kept for about an hour, so they're for now, not for history.
@@ -127,19 +136,20 @@ podman exec $NODE sh -c "tail -2 /var/log/pods/shop_${POD}_*/web/1.log"
 podman exec $NODE sh -c "grep -iE 'containerLogMax' /var/lib/kubelet/config.yaml || echo 'not set: defaults 10Mi, 5 files'"
 ```
 
-**Expected** *(draft)*:
+**Expected** (shortened):
 
 ```
-shop_web-6c9f7d8b5d-x2k4p_3f1c…
--rw-r----- 1 root root  4512 Dec  9 10:12 0.log
--rw-r----- 1 root root  1820 Dec  9 10:14 1.log
-lrwxrwxrwx 1 root root  …  web-6c9f7d8b5d-x2k4p_shop_web-<id>.log -> /var/log/pods/shop_web-…/web/1.log
-2026-12-09T10:14:02.311Z stdout F INFO:     10.244.2.7:41240 - "GET /api/info HTTP/1.1" 200 OK
-2026-12-09T10:14:05.120Z stdout F INFO:     10.244.2.1:52814 - "GET /healthz HTTP/1.1" 200 OK
+shop_web-6c7bf746f6-bp8zl_8ea39a6d-1647-4469-be29-3b2e02cdd579
+-rw-r-----. 1 root root 2216 Dec  4 11:06 0.log
+-rw-r-----. 1 root root  651 Dec  4 11:06 1.log
+lrwxrwxrwx. 1 root root 86 Dec  4 11:06 web-6c7bf746f6-bp8zl_shop_web-16c7818d….log -> /var/log/pods/shop_web-6c7bf746f6-bp8zl_8ea39a6d-…/web/1.log
+lrwxrwxrwx. 1 root root 86 Dec  4 11:05 web-6c7bf746f6-bp8zl_shop_web-de4164c9….log -> /var/log/pods/shop_web-6c7bf746f6-bp8zl_8ea39a6d-…/web/0.log
+2026-12-04T11:06:26.410214404Z stdout F INFO:     10.244.2.1:41962 - "GET /healthz HTTP/1.1" 200 OK
+2026-12-04T11:06:31.41010599Z stdout F INFO:     10.244.2.1:45854 - "GET /healthz HTTP/1.1" 200 OK
 not set: defaults 10Mi, 5 files
 ```
 
-One directory per Pod, one per container, one file per restart (`0.log` is the crashed container you read with `--previous`). `/var/log/containers/` holds symlinks named `pod_namespace_container-id.log`: that's what a node agent reads, and the name alone tells it the namespace and Pod. Each line is in **CRI format**: timestamp, stream, `F` (full line) or `P` (partial), then the message. The kubelet **rotates** at `containerLogMaxSize` and keeps `containerLogMaxFiles`: a chatty container loses its oldest lines within minutes.
+One directory per Pod, one per container, one file per restart (`0.log` is the crashed container you read with `--previous`). `/var/log/containers/` holds one symlink per container instance named `pod_namespace_container-id.log`: that's what a node agent reads, and the name alone tells it the namespace and Pod. Each line is in **CRI format**: timestamp, stream, `F` (full line) or `P` (partial), then the message. The kubelet **rotates** at `containerLogMaxSize` and keeps `containerLogMaxFiles`: a chatty container loses its oldest lines within minutes.
 
 ## Exercise 4: A node agent ships the logs
 
@@ -162,33 +172,38 @@ kubectl -n logging get ds fluent-bit
 kubectl get nodes --no-headers | wc -l
 ```
 
-**Expected** *(draft)*:
+**Expected** (about 20 seconds):
 
 ```
 NAME         DESIRED   CURRENT   READY   UP-TO-DATE   AVAILABLE   NODE SELECTOR   AGE
-fluent-bit   4         4         4       4            4           <none>          30s
+fluent-bit   4         4         4       4            4           <none>          18s
 4
 ```
 
-A **DaemonSet** (M6) puts one agent on every node, including the control plane thanks to the toleration. Each agent tails `/var/log/containers/*.log` on its own node, mounted from the host. Three stages: **input** (tail, CRI parser), **filter** (`kubernetes`: asks the API server for the Pod's labels and namespace), **output** (forward to the sink).
+A **DaemonSet** (M6) puts one agent on every node, including the control plane thanks to the toleration. Each agent tails `/var/log/containers/*.log` on its own node, mounted from the host. Three stages: **input** (tail, CRI parser; `Refresh_Interval 5` looks for new log files every 5 seconds instead of the default 60), **filter** (`kubernetes`: asks the API server for the Pod's labels and namespace), **output** (forward to the sink).
 
 **4.3 The same request, enriched.**
 
 ```bash
 kubectl -n shop exec toolbox -- curl -s -o /dev/null http://web/api/orders/4713
 sleep 10
-kubectl -n logging logs deploy/log-sink | grep 4713 | tail -1 | jq '{log, pod: .kubernetes.pod_name, ns: .kubernetes.namespace_name, node: .kubernetes.host, labels: .kubernetes.labels}'
+kubectl -n logging logs deploy/log-sink | grep 'orders/4713' | tail -1 | jq '{log, pod: .kubernetes.pod_name, ns: .kubernetes.namespace_name, node: .kubernetes.host, labels: .kubernetes.labels}'
 ```
 
-**Expected** *(draft)*:
+**Expected:**
 
 ```json
 {
-  "log": "INFO:     10.244.2.7:41301 - \"GET /api/orders/4713 HTTP/1.1\" 404 Not Found",
-  "pod": "web-6c9f7d8b5d-9m2qd",
+  "log": "INFO:     10.244.2.149:35618 - \"GET /api/orders/4713 HTTP/1.1\" 404 Not Found",
+  "pod": "web-6c7bf746f6-gd6nw",
   "ns": "shop",
-  "node": "lab-worker2",
-  "labels": {"app": "web", "pod-template-hash": "6c9f7d8b5d", "tier": "frontend"}
+  "node": "lab-worker3",
+  "labels": {
+    "app": "web",
+    "pod-template-hash": "6c7bf746f6",
+    "tier": "frontend",
+    "topology.kubernetes.io/zone": "zone-c"
+  }
 }
 ```
 
@@ -203,17 +218,19 @@ cat 03-json-logger.yaml
 kubectl apply -f 03-json-logger.yaml
 sleep 15
 kubectl -n shop logs orders --tail=3
-kubectl -n logging logs deploy/log-sink | grep '"orders"' | tail -20 | jq -c 'select(.level == "error") | {level, msg, order, pod: .kubernetes.pod_name}'
+kubectl -n logging logs deploy/log-sink | grep '"pod_name":"orders"' | tail -20 | jq -c 'select(.level == "error") | {level, msg, order, pod: .kubernetes.pod_name}'
 ```
 
-**Expected** *(draft)*:
+**Expected** (your order numbers differ):
 
 ```
+{"level":"info","msg":"order placed","order":4}
+{"level":"error","msg":"payment declined","order":5}
 {"level":"info","msg":"order placed","order":6}
-{"level":"info","msg":"order placed","order":7}
-{"level":"info","msg":"order placed","order":8}
 {"level":"error","msg":"payment declined","order":5,"pod":"orders"}
 ```
+
+If the second command prints nothing, the agent hasn't found the new Pod's log file yet: wait 5 seconds and run it again. (Without `Refresh_Interval 5` it took about a minute in testing.)
 
 The app writes JSON; `Merge_Log On` in the filter lifts its fields (`level`, `msg`, `order`) to the top of the record, so the backend can filter on `level == "error"` instead of grepping text. The web app's plain-text access log can only be searched as a string.
 
@@ -267,15 +284,16 @@ The agents say what's wrong: `kubectl -n logging logs ds/fluent-bit --tail=20`. 
 
 <details><summary>Answer</summary>
 
-*(draft)*
-
 ```
+[ warn] [engine] failed to flush chunk '1-1796382556.415383902.flb', retry in 8 seconds: task_id=6, input=tail.0 > output=forward.0 (out_id=0)
+[ warn] [net] getaddrinfo(host='log-sink.loging.svc', err=4): Domain name not found
 [error] [output:forward:forward.0] no upstream connections available
-[error] [net] getaddrinfo(host='log-sink.loging.svc', err=4): Domain name not found
-[ warn] [engine] failed to flush chunk '1-…', retry in 9 seconds
+[error] [engine] chunk '1-1796382546.524108783.flb' cannot be retried: task_id=7, input=tail.0 > output=forward.0
 ```
 
-`loging` is misspelled, so the agents can't resolve the sink. Fluent Bit buffers and retries (up to `Mem_Buf_Limit`), so nothing is lost yet, but nothing arrives either: a broken log pipeline looks healthy from `kubectl get pods`. Fix: `helm upgrade fluent-bit ~/lab/charts/fluent-bit-*.tgz -n logging -f fluent-bit-values.yaml`. The buffered records arrive within seconds, including 4799.
+`loging` is misspelled, so the agents can't resolve the sink, yet every Pod is `Running`: a broken log pipeline looks healthy from `kubectl get pods`. Fix: `helm upgrade fluent-bit ~/lab/charts/fluent-bit-*.tgz -n logging -f fluent-bit-values.yaml`. New requests arrive again at once.
+
+Now look for 4799: `kubectl -n logging logs deploy/log-sink | grep -c orders/4799` prints **0**, and it stays 0. The agent had already read the line, it held the record in memory while it retried, and the fix restarted every agent: the record was lost. In production: buffer on disk (`storage.type filesystem`), and alert on the agent's output errors (its `/api/v1/metrics/prometheus` endpoint has `fluentbit_output_errors_total`), so an outage is noticed in minutes, not when someone searches.
 
 </details>
 
@@ -286,7 +304,13 @@ helm uninstall fluent-bit -n logging --wait
 kubectl delete namespace logging shop
 ```
 
-**Expected** *(draft)*: both namespaces deleted in about 30 seconds. `localhost/web:1.0` stays in kind.
+**Expected** (about 45 seconds):
+
+```
+release "fluent-bit" uninstalled
+namespace "logging" deleted
+namespace "shop" deleted
+``` `localhost/web:1.0` stays in kind.
 
 ## Troubleshooting
 
@@ -296,5 +320,6 @@ kubectl delete namespace logging shop
 | `error: you are attempting to follow 6 log streams` | `-f` with a selector follows at most 5 | `--max-log-requests=10` |
 | `previous terminated container "web" … not found` | the container never restarted, or was restarted twice and the oldest is gone | check `RESTARTS`; only one previous container is kept |
 | DaemonSet shows fewer Pods than nodes | no toleration for the control-plane taint | `tolerations: [{operator: Exists}]` in the values |
+| A new Pod's lines reach the sink a minute late | the tail input looks for new files every 60 s by default | `Refresh_Interval 5` (in `fluent-bit-values.yaml`) |
 | Sink shows nothing | agent can't reach it, or the `logging` namespace is excluded and you looked for the sink's own lines | `kubectl -n logging logs ds/fluent-bit`; look for other namespaces' lines |
 | The sink fills with its own lines | the `Exclude_Path` for `*_logging_*` is missing | restore `fluent-bit-values.yaml` |
