@@ -182,10 +182,12 @@ until kubectl get node upg-control-plane | grep -q v1.36.4; do sleep 2; done
 kubectl get nodes
 ```
 
-**Expected** (about 10 seconds):
+**Expected** (about 45 seconds, most of it the wait):
 
 ```
 node/upg-control-plane drained
+CONTAINER       IMAGE           CREATED          STATE     NAME             ATTEMPT   POD ID          POD
+bd20db8ab0fe2   b0f70fa6ec47e   27 seconds ago   Running   kube-apiserver   1         c52b99c0616d6   kube-apiserver-upg-control-plane
 node/upg-control-plane uncordoned
 NAME                STATUS   ROLES           AGE     VERSION
 upg-control-plane   Ready    control-plane   4m18s   v1.36.4
