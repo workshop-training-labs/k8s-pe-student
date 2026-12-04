@@ -1,0 +1,42 @@
+# M20 - the front door for the shop that Argo CD delivers to shop-dev:
+# a certificate from the lab CA, APISIX serving it, the page open, the API behind Keycloak tokens.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata: {name: shop-tls, namespace: shop-dev}
+spec:
+  secretName: shop-tls
+  dnsNames: [shop.lab]
+  duration: 24h
+  renewBefore: 8h
+  privateKey: {algorithm: ECDSA, size: 256}
+  issuerRef: {name: lab-ca, kind: ClusterIssuer}
+---
+apiVersion: apisix.apache.org/v2
+kind: ApisixTls
+metadata: {name: shop-tls, namespace: shop-dev}
+spec:
+  ingressClassName: apisix
+  hosts: [shop.lab]
+  secret: {name: shop-tls, namespace: shop-dev}
+---
+apiVersion: apisix.apache.org/v2
+kind: ApisixRoute
+metadata: {name: shop, namespace: shop-dev}
+spec:
+  ingressClassName: apisix
+  http:
+  - name: page
+    match: {hosts: [shop.lab], paths: ["/"]}
+    backends: [{serviceName: shop-web, servicePort: 80}]
+  - name: api
+    match: {hosts: [shop.lab], paths: ["/api/*"]}
+    backends: [{serviceName: shop-web, servicePort: 80}]
+    plugins:
+    - name: openid-connect
+      enable: true
+      config:
+        discovery: http://keycloak-keycloakx-http.identity.svc/realms/shop/.well-known/openid-configuration
+        client_id: shop-cli
+        bearer_only: true
+        use_jwks: true
+        set_userinfo_header: false
