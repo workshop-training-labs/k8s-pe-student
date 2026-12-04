@@ -1,0 +1,7 @@
+web:
+  replicas: 3
+  title: "Shop (prod)"
+  color: "#4f46e5"
+  resources:
+    requests: {cpu: 100m, memory: 128Mi}
+    limits: {memory: 256Mi}

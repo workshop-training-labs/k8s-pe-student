@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ include "shop.fullname" . }}-test-api
+  labels:
+    {{- include "shop.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": test
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  containers:
+  - name: curl
+    image: docker.io/curlimages/curl:latest
+    command: ["sh", "-c", "curl -sf http://{{ include "shop.fullname" . }}-web/api/info | grep -q '\"title\"' && echo API answers"]

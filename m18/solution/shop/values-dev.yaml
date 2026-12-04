@@ -1,0 +1,4 @@
+web:
+  replicas: 1
+  title: "Shop (dev)"
+  color: "#0d9488"

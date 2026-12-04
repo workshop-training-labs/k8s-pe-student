@@ -1,0 +1,21 @@
+# A hook: runs before install and before every upgrade, like a database migration would.
+# Argo CD (M19) runs the same Job as a PreSync hook.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "shop.fullname" . }}-migrate
+  labels:
+    {{- include "shop.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": pre-install,pre-upgrade
+    "helm.sh/hook-weight": "-5"
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+      - name: migrate
+        image: docker.io/library/busybox:latest
+        command: ["sh", "-c", "echo migrating the shop schema to {{ .Values.web.image.tag | default .Chart.AppVersion }}; sleep 3; echo done"]
