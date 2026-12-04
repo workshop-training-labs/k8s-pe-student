@@ -1,0 +1,23 @@
+# Defaults. Environment files (values-dev.yaml, values-prod.yaml) override these; --set overrides both.
+web:
+  image:
+    repository: localhost/web
+    tag: ""                 # empty: use the chart's appVersion
+    pullPolicy: IfNotPresent
+  replicas: 2
+  title: "Shop (chart defaults)"
+  color: "#2b6cb0"
+  greeting: |
+    Welcome! This text comes from the shop chart.
+  resources:
+    requests: {cpu: 50m, memory: 64Mi}
+    limits: {memory: 128Mi}
+  autoscaling:
+    enabled: false
+    minReplicas: 2
+    maxReplicas: 5
+    targetCPU: 70
+redis:
+  enabled: true
+  image: docker.io/library/redis:7
+imagePullSecrets: []        # e.g. [{name: ocir-pull}] on OKE

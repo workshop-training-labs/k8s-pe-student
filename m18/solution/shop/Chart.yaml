@@ -1,0 +1,6 @@
+apiVersion: v2
+name: shop
+description: The course's two-tier shop (web + Redis), packaged in M18
+type: application
+version: 0.1.0          # the chart's own version: bump it for every change to the chart
+appVersion: "1.0"       # the app's version: the default image tag
