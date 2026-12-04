@@ -1,5 +1,6 @@
 # M14 - Keycloak (keycloakx chart) in dev mode: built-in H2 database, plain HTTP, reachable
 # from the VM at http://localhost:30091 (a kind host port). Admin password from the Secret kc-admin.
+# (The chart itself sets KC_HTTP_ENABLED and KC_HEALTH_ENABLED; repeating them here fails the install.)
 command: ["/opt/keycloak/bin/kc.sh", "start-dev"]
 database: {vendor: dev-file}
 extraEnv: |
@@ -9,10 +10,7 @@ extraEnv: |
     valueFrom: {secretKeyRef: {name: kc-admin, key: password}}
   - name: KC_HOSTNAME
     value: http://localhost:30091
-  - name: KC_HTTP_ENABLED
-    value: "true"
-  - name: KC_HEALTH_ENABLED
-    value: "true"
+http: {relativePath: "/"}              # the chart's default is /auth; the guide and the app use /realms/...
 service:
   type: NodePort
   httpNodePort: 30091

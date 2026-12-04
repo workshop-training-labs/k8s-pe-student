@@ -10,21 +10,21 @@ ou: groups
 dn: uid=alice,ou=people,dc=shop,dc=lab
 objectClass: inetOrgPerson
 uid: alice
-cn: Alice Admin
+cn: Alice                         # Keycloak's default mapper reads the first name from cn
 sn: Admin
 mail: alice@shop.lab
 
 dn: uid=bob,ou=people,dc=shop,dc=lab
 objectClass: inetOrgPerson
 uid: bob
-cn: Bob Buyer
+cn: Bob                         # Keycloak's default mapper reads the first name from cn
 sn: Buyer
 mail: bob@shop.lab
 
 dn: uid=carol,ou=people,dc=shop,dc=lab
 objectClass: inetOrgPerson
 uid: carol
-cn: Carol Clerk
+cn: Carol                         # Keycloak's default mapper reads the first name from cn
 sn: Clerk
 mail: carol@shop.lab
 
