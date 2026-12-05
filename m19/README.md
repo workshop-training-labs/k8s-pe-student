@@ -428,7 +428,135 @@ Health Status:      Unknown
 application destination server 'https://kubernetes.default.svc' and namespace 'kube-system' do not match any of the allowed destinations in project 'team-a'
 ```
 
-An **AppProject** limits which repositories, clusters, namespaces and resource kinds a team's Applications may use. `default` allows everything, so give each team its own project. Argo CD's own RBAC (`argocd-rbac-cm`) then says who may sync or edit which project, usually by Keycloak group (instructor demo).
+An **AppProject** limits which repositories, clusters, namespaces and resource kinds a team's Applications may use. `default` allows everything, so give each team its own project. Argo CD's own RBAC (`argocd-rbac-cm`) then says who may sync or edit which project, usually by Keycloak group: the instructor demo below shows it.
+
+## Instructor demo: single sign-on with Keycloak (watch)
+
+*The instructor runs this on the instructor VM after Exercise 7, about 10 minutes. You watch; the files are in `sso/` if you want to repeat it after the course.*
+
+So far everyone logs in to Argo CD as `admin`. In a team, people log in with their company identity, and **groups** from the identity provider decide what each person may do. The demo uses Keycloak from M14, with a realm `shop` and two users: **alice** in group `shop-admins` and **carol** in group `shop-staff`.
+
+**One issuer for both sides.** The browser and argocd-server must both reach Keycloak under the **same** URL, because the issuer in the token must match the one Argo CD was told (the lesson of M15 and M20 incident 7.2). The demo uses `http://keycloak.localhost:30091`:
+
+- **Browser:** browsers resolve any `*.localhost` name to the loopback address, so `keycloak.localhost:30091` reaches the kind host port 30091 on the VM, or on your laptop through an SSH tunnel. No hosts file to edit.
+- **argocd-server:** a `hostAlias` in the Pod maps the same name to the kind node's IP, where the NodePort 30091 listens.
+
+**Step 1: Keycloak and the realm** (about 2 minutes)
+
+```bash
+lab images m14                       # Keycloak image into kind, if M14's images aren't loaded
+kubectl create namespace identity
+kubectl -n identity create secret generic kc-admin --from-literal=password="$(openssl rand -hex 10)"
+helm install keycloak ~/lab/charts/keycloakx-*.tgz -n identity -f sso/keycloak-values.yaml --wait --timeout 6m
+curl -s localhost:30091/realms/master/.well-known/openid-configuration | jq -r .issuer
+
+KC="kubectl -n identity exec -i keycloak-keycloakx-0 -- /opt/keycloak/bin/kcadm.sh"
+$KC config credentials --server http://localhost:8080 --realm master --user admin \
+  --password "$(kubectl -n identity get secret kc-admin -o jsonpath='{.data.password}' | base64 -d)"
+$KC create realms -s realm=shop -s enabled=true
+$KC create groups -r shop -s name=shop-admins
+$KC create groups -r shop -s name=shop-staff
+for u in alice:Admin:shop-admins carol:Staff:shop-staff; do
+  IFS=: read -r n last grp <<<"$u"
+  $KC create users -r shop -s username=$n -s enabled=true -s email=$n@shop.lab -s emailVerified=true \
+    -s firstName=${n^} -s lastName=$last
+  $KC set-password -r shop --username $n --new-password Shop-$n-2026
+  uid=$($KC get users -r shop -q username=$n --fields id --format csv --noquotes)
+  gid=$($KC get groups -r shop -q search=$grp --fields id --format csv --noquotes)
+  $KC update users/$uid/groups/$gid -r shop -s realm=shop -s userId=$uid -s groupId=$gid -n
+done
+CID=$($KC create clients -r shop -s clientId=argocd -s publicClient=false -s standardFlowEnabled=true \
+  -s directAccessGrantsEnabled=true -s rootUrl=http://localhost:8080 \
+  -s 'redirectUris=["http://localhost:8080/auth/callback"]' -i)
+$KC create clients/$CID/protocol-mappers/models -r shop -s name=groups -s protocol=openid-connect \
+  -s protocolMapper=oidc-group-membership-mapper -s 'config."claim.name"=groups' -s 'config."full.path"=false' \
+  -s 'config."id.token.claim"=true' -s 'config."access.token.claim"=true' -s 'config."userinfo.token.claim"=true'
+```
+
+**Expected** (Keycloak took 77 s in testing; IDs differ):
+
+```
+STATUS: deployed
+http://keycloak.localhost:30091/realms/master
+Logging into http://localhost:8080 as user admin of realm master
+Created new realm with id 'shop'
+Created new group with id 'e395e6a3-f9cf-42dc-971a-d5a0bb25d914'
+Created new group with id '7750eef5-adaa-4efa-a8a5-48c46e8e9eb9'
+Created new user with id 'a96856ca-4c3c-44f4-85a6-f348a80dde64'
+Created new user with id 'a14b35f9-6956-4476-a22a-3d74ad192025'
+Created new model with id 'ee4949e6-bb48-4abc-bc0a-fd8432f03386'
+```
+
+`argocd` is a **confidential** client: Argo CD proves who it is with a client secret when it exchanges the login code for tokens. The **group mapper** puts the user's groups into the tokens as a `groups` claim, without the leading `/`. Direct access grants are on only so the CLI check in step 3 can get a token without a browser; leave them off in production.
+
+**Step 2: Argo CD trusts the realm**
+
+```bash
+cat sso/argocd-sso-values.yaml
+kubectl -n argocd create secret generic argocd-oidc \
+  --from-literal=clientSecret="$($KC get clients/$CID/client-secret -r shop --fields value --format csv --noquotes)"
+kubectl -n argocd label secret argocd-oidc app.kubernetes.io/part-of=argocd
+NODEIP=$(kubectl get node lab-control-plane -o jsonpath='{.status.addresses[?(@.type=="InternalIP")].address}')
+helm upgrade argocd ~/lab/charts/argo-cd-*.tgz -n argocd -f argocd-values.yaml -f sso/argocd-sso-values.yaml \
+  --set "global.hostAliases[0].ip=$NODEIP" --set "global.hostAliases[0].hostnames[0]=keycloak.localhost" --wait
+kubectl -n argocd exec deploy/argocd-server -- grep keycloak /etc/hosts
+kubectl -n argocd logs deploy/argocd-server | grep 'serving on'
+```
+
+**Expected** (about 25 seconds):
+
+```
+secret/argocd-oidc created
+secret/argocd-oidc labeled
+Release "argocd" has been upgraded. Happy Helming!
+10.89.0.4	keycloak.localhost
+… msg="argocd v3.6.4 serving on port 8080 (url: http://localhost:8080, tls: false, namespace: argocd, sso: true)"
+```
+
+`oidc.config` names the issuer, the client, and the secret as `$argocd-oidc:clientSecret` (Argo CD reads other Secrets only if they carry the label `app.kubernetes.io/part-of: argocd`). `argocd-rbac-cm` maps groups to roles: `shop-admins` → `role:admin`, `shop-staff` → `role:readonly`, and `policy.default: ""` gives nobody else anything. The chart only has `global.hostAliases` (there's no per-component setting), so every Argo CD Pod gets the line; only argocd-server uses it.
+
+**Step 3: who may do what**
+
+In a browser: on the instructor VM, open `http://localhost:8080` (`kubectl -n argocd port-forward svc/argocd-server 8080:80 &`). From a laptop, tunnel both ports first: `ssh -L 8080:localhost:8080 -L 30091:localhost:30091 student@<VM>`. Click **LOG IN VIA KEYCLOAK**, sign in as `carol` / `Shop-carol-2026`, open shop-dev and press **SYNC**: Argo CD refuses. Log out, sign in as `alice` / `Shop-alice-2026`, and the sync runs.
+
+The same check from the command line, with each user's ID token:
+
+```bash
+CS=$(kubectl -n argocd get secret argocd-oidc -o jsonpath='{.data.clientSecret}' | base64 -d)
+tok() { curl -s localhost:30091/realms/shop/protocol/openid-connect/token -d grant_type=password \
+  -d client_id=argocd -d client_secret="$CS" -d username=$1 -d password=Shop-$1-2026 -d scope=openid | jq -r .id_token; }
+A=$(tok alice); C=$(tok carol)
+argocd account get-user-info --auth-token $C
+argocd account can-i sync applications default/shop-dev --auth-token $C
+argocd app sync shop-dev --auth-token $C
+argocd account can-i sync applications default/shop-dev --auth-token $A
+argocd app sync shop-dev --auth-token $A | grep -E '^Phase|^Message'
+```
+
+**Expected:**
+
+```
+Logged In: true
+Username: carol@shop.lab
+Issuer: http://keycloak.localhost:30091/realms/shop
+Groups: shop-staff
+no
+{"level":"fatal","msg":"rpc error: code = PermissionDenied desc = permission denied: applications, sync, default/shop-dev, sub: a14b35f9-6956-4476-a22a-3d74ad192025, iat: 2026-12-05T03:14:56Z", …}
+yes
+Phase:              Succeeded
+Message:            successfully synced (all tasks run)
+```
+
+Carol can see everything (`role:readonly`) and change nothing; alice is admin. Nobody shares the `admin` password any more. Leaving the company means being removed from Keycloak, and Argo CD needs no change. In production: Argo CD behind HTTPS with a real hostname, Keycloak (or the company IdP) under its own hostname, the local `admin` account disabled (`admin.enabled: "false"`), and a policy line per team project, for example `p, role:team-a, applications, sync, team-a/*, allow`.
+
+**Clean-up of the demo** (about 30 seconds; Argo CD and shop-dev stay):
+
+```bash
+helm upgrade argocd ~/lab/charts/argo-cd-*.tgz -n argocd -f argocd-values.yaml --wait
+kubectl -n argocd delete secret argocd-oidc
+helm uninstall keycloak -n identity --wait
+kubectl delete namespace identity
+```
 
 ## Break-fix challenge
 
@@ -498,6 +626,7 @@ Logged out from 'port-forward'
 
 | Symptom | Cause | Fix |
 |---|---|---|
+| Argo CD login page has no **LOG IN VIA KEYCLOAK** button, or the login ends in `invalid_issuer` / `failed to verify` | `oidc.config` not loaded, or the issuer differs between browser and argocd-server | `kubectl -n argocd logs deploy/argocd-server \| grep 'sso: true'`; `grep keycloak /etc/hosts` in the argocd-server Pod; the token's `iss` must be `http://keycloak.localhost:30091/realms/shop` |
 | `git push` asks again and again | credential cache expired, or another shell | `git config credential.helper 'cache --timeout=10800'`, push again |
 | `argocd …`: `Argo CD server address unspecified` | `ARGOCD_OPTS` isn't set in this shell | `export ARGOCD_OPTS="--port-forward --port-forward-namespace argocd --plaintext"` |
 | `argocd login localhost:8080`: `dial tcp [::1]:8080: connection refused`, kubectl says `lost connection to pod` | the CLI over a `kubectl port-forward` | use `ARGOCD_OPTS` (Exercise 2); keep the kubectl port-forward for the browser |
