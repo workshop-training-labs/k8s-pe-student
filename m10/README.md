@@ -99,10 +99,10 @@ Each proxy subscribes to four xDS types from istiod: clusters (CDS), listeners (
 ```bash
 C="kubectl -n mesh exec deploy/client -c curl --"
 for i in 1 2 3 4 5 6; do $C curl -s web/api/info | grep -o '"title":"[^"]*"'; done | sort | uniq -c
-kubectl -n mesh logs deploy/web-v1 -c istio-proxy --tail=20 | grep 'GET /api/info' | tail -1
+kubectl -n mesh logs -l app=web,version=v1 -c istio-proxy --tail=20 | grep 'GET /api/info' | tail -1
 ```
 
-**Expected:** about half each, `3 "title":"web v1"` and `3 "title":"web v2"` (round-robin over 4 Pods), and an access-log line from the server's proxy:
+**Expected:** about half each, `3 "title":"web v1"` and `3 "title":"web v2"` (round-robin over 4 Pods), and an access-log line from the server's proxy (`-l` reads both v1 Pods; `deploy/web-v1` would read only one, which may have had no request):
 
 ```
 [2026-12-03T23:13:08.195Z] "GET /api/info HTTP/1.1" 200 - via_upstream - "-" 0 284 18 17 "-" "curl/8.23.0" "23a6…" "web" "10.244.2.125:8080" inbound|8080|| …
