@@ -61,6 +61,8 @@ ssh -i ~/.ssh/k8s-pe-student -o ServerAliveInterval=30 -L 13389:127.0.0.1:3389 s
 | `The connection to the server ... was refused` | Your kind cluster is gone: `lab cluster` |
 | `kubectl` acts on the wrong cluster | Check the prompt, then `kubectl config use-context kind-lab` |
 | You skipped or broke an earlier module | `lab start mN` for the module you are starting |
+| You want to redo an earlier module | Finish your current module's clean-up (or `lab cluster` for a fresh cluster), then `lab start mN`. It only adds what module N needs and never removes what a later module installed |
+| Can't copy text from the desktop to your laptop | In the desktop's terminal use right-click → Copy (Ctrl+Shift+C doesn't reach Windows over RDP). Easier: run commands in your SSH window |
 | `ImagePullBackOff` on OKE | Check the image path, the tag and the `ocir-pull` Secret (Module 2, exercise 9) |
 
 ## 6. Getting help on Zoom
@@ -75,4 +77,5 @@ ssh -i ~/.ssh/k8s-pe-student -o ServerAliveInterval=30 -L 13389:127.0.0.1:3389 s
 - **Slides (PDF):** `~/lab/course/slides/`, or the links in the [README](README.md).
 - **Day 1 start:** [START-HERE.md](START-HERE.md).
 - **Terms:** [GLOSSARY.md](GLOSSARY.md), module by module with an A-Z index.
+- **Optional viewer:** Headlamp (desktop: Applications → Development → Headlamp) shows `kind-lab` and `oke`. On `oke`, add your namespace once: gear icon → Cluster → `oke` → Allowed namespaces → `student$NN` → **+**. The exercises use `kubectl`.
 - **Your work:** `~/lab/work/`. Push anything you want to keep to your own GitHub before the course ends: the lab VMs are deleted afterwards.
