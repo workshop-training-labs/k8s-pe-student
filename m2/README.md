@@ -556,7 +556,7 @@ kill %1
 ```bash
 # Break 1: a tag that doesn't exist
 kubectl --context oke set image deployment/web web=$REG/$NS/student$NN/web:9.9
-kubectl --context oke get pods; kubectl --context oke describe pod -l app=web | grep -A3 -i 'failed'
+kubectl --context oke get pods; kubectl --context oke get events --sort-by=.lastTimestamp | tail -5
 kubectl --context oke rollout undo deployment/web
 
 # Break 2: no pull secret
@@ -565,7 +565,7 @@ kubectl --context oke get events --sort-by=.lastTimestamp | tail -5
 kubectl --context oke rollout undo deployment/web
 ```
 
-**Expected:** both end in `ImagePullBackOff`, but the events differ. Break 1 says the manifest or tag was **not found**. Break 2 says access was **denied** or **unauthorized** (anonymous pulls only work on public repositories). The old Pods keep serving in both cases.
+**Expected:** both end in `ImagePullBackOff`, but the events differ. Break 1 says the manifest or tag was **not found**. Break 2 says access was **denied** or **unauthorized** (anonymous pulls only work on public repositories). The old Pods keep serving in both cases. (`describe pod -l app=web` would match the two old Pods too, and with several Pods it prints no events: read `get events` instead.)
 
 **9.8 Clean up OKE, keep the image.**
 
