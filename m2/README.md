@@ -440,9 +440,19 @@ Until now everything ran on your own kind cluster. From here you also work on th
 
 ```bash
 mkdir -p ~/.oci && chmod 700 ~/.oci
-oci setup keys            # press Enter at the passphrase prompt (lab only)
+oci setup keys            # type N/A at both passphrase prompts (lab only)
 cat ~/.oci/oci_api_key_public.pem
 ```
+
+The CLI asks `Enter a passphrase for your private key ("N/A" for no passphrase)` and then `Repeat for confirmation`. Type `N/A` both times. Pressing Enter either asks again or leaves you with a key protected by a passphrase, and then every `oci` call fails with `Password was not given but private key is encrypted`. Check:
+
+```bash
+if grep -q ENCRYPTED ~/.oci/oci_api_key.pem; then echo "FAIL: key has a passphrase - redo 8.1 and type N/A at both prompts"; else openssl pkey -in ~/.oci/oci_api_key.pem -noout -passin pass:x && echo "OK: no passphrase"; fi
+```
+
+**Expected:** `OK: no passphrase`.
+
+**Run `oci setup keys` only once.** Running it again replaces the key pair, so the key you uploaded in 8.2 stops working (new fingerprint, `401 NotAuthenticated`). To make a new key on purpose, use the re-key recipe in Troubleshooting.
 
 **8.2 Upload it in the Console.** Sign in to the OCI Console as `train-user$NN` and select the **India South (Hyderabad)** region. Open the profile menu (top right), then **User settings**, then **Tokens and keys**. Under **API keys**, choose **Add API key**, then **Paste a public key**, paste the PEM from 8.1, and choose **Add**.
 
@@ -452,18 +462,35 @@ The Console shows a **Configuration file preview**. Copy it into `~/.oci/config`
 nano ~/.oci/config
 #   key_file=~/.oci/oci_api_key.pem
 #   region=ap-hyderabad-1
+```
+
+**Check the region line.** The preview shows the region the Console was on when you opened it, often the home region (for example `us-ashburn-1`). `region` in the config is where the CLI sends its requests, not your home region, and it must be `ap-hyderabad-1`. With Ashburn, `oci os ns get` still works, but 9.1 fails with 404 and 9.2 creates your repository in Ashburn's registry.
+
+Only you may read the file:
+
+```bash
 chmod 600 ~/.oci/config
+ls -l ~/.oci
 oci os ns get
 ```
 
-**Expected:** `{"data": "<tenancy-namespace>"}`. If it fails, see Troubleshooting.
+**Expected:** `config` and `oci_api_key.pem` show `-rw-------` (otherwise the CLI prints a permissions warning), and `oci os ns get` prints `{"data": "<tenancy-namespace>"}`. A new API key can take 1-2 minutes to work: a `401` straight after uploading usually goes away if you wait and retry. A `401` after a re-key usually means a stale `fingerprint=` line (see the re-key recipe in Troubleshooting).
 
-**8.3 Get the kubeconfig command from the Console.** Go to **Developer Services**, then **Kubernetes Clusters (OKE)**. Pick the compartment **oke-lab**, open the class cluster, and choose **Access Cluster**, then **Local Access**. Copy the `oci ce cluster create-kubeconfig` command and run it. It looks like this:
+**8.3 Get the kubeconfig command from the Console.** Go to **Developer Services**, then **Kubernetes Clusters (OKE)**. Pick the compartment **oke-lab**, open the class cluster, and choose **Access Cluster**, then **Local Access**. Use the **Copy** link next to the `oci ce cluster create-kubeconfig` command, and paste it with right-click → Paste (selecting it by hand often copies only the first line, and you get `Missing option '--cluster-id'`). It looks like this:
 
 ```bash
 oci ce cluster create-kubeconfig --cluster-id ocid1.cluster.oc1.ap-hyderabad-1.aaaa... \
   --file $HOME/.kube/config --region ap-hyderabad-1 --token-version 2.0.0 \
   --kube-endpoint PUBLIC_ENDPOINT
+```
+
+If copying doesn't work, look up the cluster with the CLI instead:
+
+```bash
+TEN=$(awk -F= '/^tenancy=/{print $2}' ~/.oci/config)
+COMP=$(oci iam compartment list --compartment-id "$TEN" --compartment-id-in-subtree true --all --name oke-lab --query 'data[0].id' --raw-output)
+CID=$(oci ce cluster list --compartment-id "$COMP" --name k8s-pe-oke --lifecycle-state ACTIVE --query 'data[0].id' --raw-output)
+oci ce cluster create-kubeconfig --cluster-id "$CID" --file "$HOME/.kube/config" --region ap-hyderabad-1 --token-version 2.0.0 --kube-endpoint PUBLIC_ENDPOINT
 ```
 
 **Careful:** this adds OKE to your existing kubeconfig *and makes it the current context*. Give it a short name and your namespace, then check your prompt:
@@ -485,6 +512,8 @@ kubectl auth can-i create deployments -n kube-system   # no
 kubectl auth can-i delete nodes                        # no
 kubectl describe resourcequota,limitrange              # your namespace's guard rails
 ```
+
+**Expected:** three nodes with `10.0.10.x` internal IPs, version `v1.36.4`; `yes`, then `no`, `no`. On OKE a refusal reads `no - . Opc-Request-Id: <nil>`: the extra text comes from OKE's authorizer, and it still means no. The quota shows `requests.cpu 2`, `requests.memory 4Gi`, `pods 12`, `services.loadbalancers 1`.
 
 Every `kubectl` call against OKE runs `oci ce cluster generate-token` to get a short-lived token from your API key, so it's slower than kind by about a second. Switching back is one command: `kubectl config use-context kind-lab`. Always look at the context in your prompt before you run `delete`.
 
@@ -516,7 +545,7 @@ printf '%s' "$TOKEN" | podman login "$REG" -u "$NS/Training/train-user$NN" --pas
 unset TOKEN
 ```
 
-**Expected:** `Login Succeeded!`. The username has three parts: tenancy namespace, identity domain, user name. The token never touches a file you own: Podman keeps the login in `$XDG_RUNTIME_DIR/containers/auth.json`, which is in memory and goes away when you log out.
+**Expected:** `Login Succeeded!`. The username has three parts: tenancy namespace, identity domain, user name. The token never touches a file you own: Podman keeps the login in `$XDG_RUNTIME_DIR/containers/auth.json`, which is in memory. It lasts until the VM reboots or you run `podman logout "$REG"` (your user keeps running services after you log out, so logging out of the desktop doesn't clear it).
 
 **9.4 Tag and push.**
 
@@ -528,9 +557,10 @@ oci artifacts container image list --compartment-id "$COMP" --repository-name "s
 
 **Expected:** the push uploads only the layers OCIR doesn't have yet, and the list shows `student$NN/web:1.0`.
 
-**9.5 Give the cluster a pull secret.** The repository is private, so OKE's nodes need credentials too. Reuse Podman's login instead of typing the token again:
+**9.5 Give the cluster a pull secret.** The repository is private, so OKE's nodes need credentials too. Reuse Podman's login instead of typing the token again. The Secret copies the whole `auth.json`, so it holds every registry you're logged in to; check first that it's only OCIR:
 
 ```bash
+podman login --get-login "$REG"          # your OCIR user name; you should be logged in to no other registry
 kubectl --context oke create secret generic ocir-pull \
   --type=kubernetes.io/dockerconfigjson \
   --from-file=.dockerconfigjson="$XDG_RUNTIME_DIR/containers/auth.json"
@@ -556,16 +586,22 @@ kill %1
 ```bash
 # Break 1: a tag that doesn't exist
 kubectl --context oke set image deployment/web web=$REG/$NS/student$NN/web:9.9
-kubectl --context oke get pods; kubectl --context oke get events --sort-by=.lastTimestamp | tail -5
+kubectl --context oke rollout status deployment/web --timeout=40s     # gives up: the new Pod never starts
+kubectl --context oke get events --field-selector reason=Failed --sort-by=.lastTimestamp | tail -3
 kubectl --context oke rollout undo deployment/web
 
 # Break 2: no pull secret
 kubectl --context oke patch deployment web --type=json -p '[{"op":"remove","path":"/spec/template/spec/imagePullSecrets"}]'
-kubectl --context oke get events --sort-by=.lastTimestamp | tail -5
+kubectl --context oke rollout status deployment/web --timeout=40s
+kubectl --context oke get events --field-selector reason=Failed --sort-by=.lastTimestamp | tail -3
 kubectl --context oke rollout undo deployment/web
 ```
 
-**Expected:** both end in `ImagePullBackOff`, but the events differ. Break 1 says the manifest or tag was **not found**. Break 2 says access was **denied** or **unauthorized** (anonymous pulls only work on public repositories). The old Pods keep serving in both cases. (`describe pod -l app=web` would match the two old Pods too, and with several Pods it prints no events: read `get events` instead.)
+**Expected:** both end in `ImagePullBackOff`, but the events differ:
+- Break 1: `manifest unknown: Manifest at path '<namespace>/student$NN/web/9.9' unknown`. The tag doesn't exist.
+- Break 2: `denied: Anonymous users are only allowed read access on public repos`. There are no credentials. This happens even on a node that already has the image cached.
+
+The old Pods keep serving in both cases. `rollout undo` may print a warning about `last-applied-configuration`; it's harmless. `rollout status --timeout` stops by itself, so you don't need Ctrl+C as with `get pods -w`.
 
 **9.8 Clean up OKE, keep the image.**
 
@@ -588,6 +624,10 @@ Keep `localhost/web:1.0` in kind, the OCIR repository and the `ocir-pull` Secret
 | `/api/info` returns `Internal Server Error`; `kubectl logs` shows `invalid literal for int() ... 'tcp://10.96...:6379'` | Kubernetes injects `REDIS_PORT=tcp://<ClusterIP>:6379` into every Pod because a Service is named `redis` (service links), and an old copy of `06-web.yaml` or of the app doesn't override it | `lab update`, copy `m2/06-web.yaml` again (it sets `REDIS_PORT: "6379"`), rebuild and reload `localhost/web:1.0`, then `kubectl apply -f 06-web.yaml` |
 | Page shows `Redis unavailable: AuthenticationError` | Secret changed, web not restarted | `kubectl rollout restart deployment/web` |
 | Greeting doesn't change after editing the ConfigMap | still within the sync delay, or a `subPath` mount | wait 2 minutes; check `kubectl exec deploy/web -- cat /etc/web/greeting.txt` |
+| `TypeError: Password was not given but private key is encrypted` | the key was made with a passphrase in 8.1 | make a new key with the re-key recipe below, typing `N/A` at both prompts |
+| `oci setup keys` crashes with `FileNotFoundError` | `~/.oci/config` exists but its key file was deleted; the CLI reads `key_file` first | re-key recipe below |
+| Re-key recipe (new API key) | | `mv ~/.oci/config ~/.oci/config.keep; oci setup keys; mv ~/.oci/config.keep ~/.oci/config` (N/A at both prompts). Upload the new public key in the Console and delete the old one. Then fix the fingerprint: `FP=$(openssl rsa -pubin -in ~/.oci/oci_api_key_public.pem -outform DER 2>/dev/null \| openssl md5 -c \| awk '{print $NF}'); sed -i "s/^fingerprint=.*/fingerprint=$FP/" ~/.oci/config` |
+| `oci ce cluster get` 404, or the repository is in the wrong region | `region=` in `~/.oci/config` isn't `ap-hyderabad-1` | set `region=ap-hyderabad-1` (8.2) |
 | `oci` says `NotAuthenticated` (401) | wrong fingerprint, key_file path, or user OCID in `~/.oci/config` | compare with the Console's configuration preview; `oci setup repair-file-permissions --file ~/.oci/config` |
 | `kubectl` on OKE: `Unauthorized` | as above (the token comes from your API key), or the OCI CLI can't reach Hyderabad | `oci ce cluster generate-token --cluster-id <ocid> --region ap-hyderabad-1` and read the error |
 | `kubectl` on OKE: `forbidden` | wrong namespace | `kubectl config get-contexts` shows `student$NN` on `oke` |
