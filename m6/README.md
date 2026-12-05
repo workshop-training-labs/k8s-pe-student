@@ -153,25 +153,27 @@ kubectl get pods -l app=spread -o wide --no-headers | awk '{print $7}' | sort | 
 
 2/2/2 across the three workers, then 3/2/2 after scaling to 7: the skew between the fullest and emptiest zone never exceeds 1.
 
-**3.1 Lose a zone.** Cordon zone-c and scale up:
+**3.1 Lose a zone.** Cordon a worker that has only 2 Pods (which worker got the 7th Pod depends on the scheduler, so pick it from the count above), then scale up:
 
 ```bash
-kubectl cordon lab-worker3
+NODE=$(kubectl get pods -l app=spread -o wide --no-headers | awk '{print $7}' | sort | uniq -c | sort -n | awk 'NR==1{print $2}')
+echo $NODE
+kubectl cordon $NODE
 kubectl scale deploy spread --replicas=9
 kubectl get pods -l app=spread -o wide | grep -c Pending
 POD=$(kubectl get pods -l app=spread --field-selector=status.phase=Pending -o name | head -1)
 kubectl describe $POD | tail -1
-kubectl uncordon lab-worker3
+kubectl uncordon $NODE
 kubectl get pods -l app=spread -o wide --no-headers | awk '{print $7}' | sort | uniq -c
 ```
 
-**Expected:** one Pod stays `Pending` (zone-a and zone-b now have 3 each, zone-c 2):
+**Expected:** one Pod stays `Pending` (the two open zones now have 3 each, the cordoned zone 2):
 
 ```
 … 0/4 nodes are available: 1 node(s) had untolerated taint(s), 1 node(s) were unschedulable, 2 node(s) didn't match pod topology spread constraints. …
 ```
 
-A tenth Pod in zone-a or zone-b would make the skew 2, and the zone constraint is `DoNotSchedule`. After `uncordon` the Pending Pod lands on `lab-worker3` within seconds and the count is 3/3/3.
+One more Pod in an open zone would make the skew 2, and the zone constraint is `DoNotSchedule`. After `uncordon` the Pending Pod lands on `$NODE` within seconds and the count is 3/3/3.
 
 **Why it matters:** `DoNotSchedule` protects you against "everything ended up in one zone" but can block scaling during a zone outage; `ScheduleAnyway` keeps scaling and only prefers balance. On OKE the zone label is the availability or fault domain, so the same YAML spreads across real failure domains. `minDomains: 3` makes the scheduler count zones that have no Pod yet.
 
