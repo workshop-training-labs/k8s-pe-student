@@ -4,6 +4,8 @@ Outline topics 2.4 to 2.7. You steer Pods onto (and away from) nodes and zones, 
 
 **Time:** about 1 hour 45 minutes.
 
+Key terms: [GLOSSARY.md#m6](../GLOSSARY.md#m6)
+
 **You need:** the kind cluster from M1 (its three workers carry zone labels `zone-a`, `zone-b`, `zone-c`). No catch-up script: this module uses only pre-pulled images.
 
 ## Before you start

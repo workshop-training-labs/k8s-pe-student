@@ -4,6 +4,8 @@ Outline topics 2.8 and 2.9. You take apart the Helm release you installed in M1,
 
 **Time:** about 1 hour 30 minutes.
 
+Key terms: [GLOSSARY.md#m7](../GLOSSARY.md#m7)
+
 **You need:** the baseline (kind cluster, Metrics Server from M1, `localhost/web:1.0` in kind). Behind? `lab start m7`.
 
 All outputs below are real: a lab VM with a fresh kind cluster, 3 December 2026. Names with random suffixes and timestamps will differ on yours.

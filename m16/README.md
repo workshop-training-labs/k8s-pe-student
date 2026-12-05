@@ -4,6 +4,8 @@ Outline topic 4.6. You check manifests for APIs the next version removes, build 
 
 **Time:** about 1 hour 45 minutes.
 
+Key terms: [GLOSSARY.md#m16](../GLOSSARY.md#m16)
+
 **You need:** the kind cluster `lab` (it stays as it is). M16 builds a second, small cluster `upg` next to it and deletes it in the clean-up.
 
 ## Before you start

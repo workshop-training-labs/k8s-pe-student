@@ -4,6 +4,8 @@ Outline topics 5.3 to 5.7. You run a Git server in the cluster, put the M18 shop
 
 **Time:** about 2 hours 30 minutes.
 
+Key terms: [GLOSSARY.md#m19](../GLOSSARY.md#m19)
+
 **You need:** the baseline plus the shop chart from M18 in `~/lab/work/m18/shop/`. Behind? `lab start m19` (it puts the finished chart there). Gitea and Argo CD are installed here and removed in the clean-up.
 
 ## Before you start

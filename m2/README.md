@@ -4,6 +4,8 @@ Outline topics 1.4 and 1.6 to 1.9. You build the course's demo app into an image
 
 **Time:** about 3.5 hours (Exercises 1 to 7 on kind: 2.5 hours; Exercises 8 and 9 on OKE: 1 hour).
 
+Key terms: [GLOSSARY.md#m2](../GLOSSARY.md#m2)
+
 **You need:** M1 done, and your sign-in slip (seat number, OCI user name, password) for Exercises 8 and 9.
 
 ## Before you start

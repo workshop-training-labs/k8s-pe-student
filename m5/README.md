@@ -4,6 +4,8 @@ Outline topics 2.1 to 2.3. You follow a Pod from Pending to Terminated, see why 
 
 **Time:** about 1 hour 45 minutes.
 
+Key terms: [GLOSSARY.md#m5](../GLOSSARY.md#m5)
+
 **You need:** the baseline from M1 and M2 (kind cluster, Metrics Server, `localhost/web:1.0` and `1.1` in kind).
 
 ## Before you start

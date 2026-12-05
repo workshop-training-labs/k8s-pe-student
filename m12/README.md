@@ -4,6 +4,8 @@ Outline topic 4.3. You find out who you are to the API server, give a ServiceAcc
 
 **Time:** about 1 hour 45 minutes.
 
+Key terms: [GLOSSARY.md#m12](../GLOSSARY.md#m12)
+
 **You need:** the kind cluster. No catch-up script: this module creates everything it uses.
 
 ## Before you start

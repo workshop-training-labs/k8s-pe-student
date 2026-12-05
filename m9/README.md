@@ -4,6 +4,8 @@ Outline topics 3.1 and 3.2. You look underneath a Service (EndpointSlices, kube-
 
 **Time:** about 2 hours (kind: 1 h 20 min; OKE: 40 min).
 
+Key terms: [GLOSSARY.md#m9](../GLOSSARY.md#m9)
+
 **You need:** the baseline (kind cluster `lab`, `localhost/web:1.0` and `1.1` in kind; on OKE your namespace `student$NN`, OCIR repo `student$NN/web` and Secret `ocir-pull` from M2). Behind? `lab start m9`.
 
 ## Before you start

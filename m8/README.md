@@ -4,6 +4,8 @@ Outline topic 2.10. You install KEDA from the pre-pulled chart, scale a queue wo
 
 **Time:** about 1 hour 15 minutes.
 
+Key terms: [GLOSSARY.md#m8](../GLOSSARY.md#m8)
+
 **You need:** the baseline (kind cluster with Metrics Server). No catch-up script: everything in this module is created here and removed at the end.
 
 All outputs below are real: a lab VM with a fresh kind cluster, 3 December 2026. Names with random suffixes, times and IP addresses will differ on yours.
