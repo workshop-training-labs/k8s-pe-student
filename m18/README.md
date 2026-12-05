@@ -435,7 +435,7 @@ deployment "shop-web" successfully rolled out
 Shop on OKE
 ```
 
-The chart, the image and the pull Secret all come from OCIR. `--no-hooks` and `redis.enabled=false` keep OKE from pulling busybox and Redis from Docker Hub: 35 students behind one NAT gateway would hit its pull limit. The page notes that Redis is missing and still works (M2). The test Pod uses your own web image for the same reason.
+The chart, the image and the pull Secret all come from OCIR. `--no-hooks` and `redis.enabled=false` keep OKE from pulling busybox and Redis from Docker Hub: 25 students behind one NAT gateway would hit its pull limit. The page notes that Redis is missing and still works (M2). The test Pod uses your own web image for the same reason.
 
 ## Break-fix challenge
 
