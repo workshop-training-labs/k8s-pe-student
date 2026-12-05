@@ -11,7 +11,7 @@ ssh -i <path-to>/k8s-pe-student.key -o ServerAliveInterval=30 -L 13389:127.0.0.1
 lab status
 ```
 
-`lab status` should show your kind cluster with 4 nodes. Keep this SSH session open: it also carries the Remote Desktop tunnel. For the VM's desktop, open a Remote Desktop client to **`localhost:13389`**, user **`student`**, with the class password your instructor gives you.
+`lab status` shows your course files and the cluster file. It may say there is no kind cluster yet: you create it in Module 1, Exercise 5. Keep this SSH session open: it also carries the Remote Desktop tunnel. For the VM's desktop, open a Remote Desktop client to **`localhost:13389`**, user **`student`**, with the class password your instructor gives you.
 
 If SSH times out from your network (some company networks block port 22), tell the instructor straight away.
 
