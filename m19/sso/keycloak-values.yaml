@@ -1,0 +1,20 @@
+# M19 SSO demo - Keycloak as in M14 (dev mode, H2, plain HTTP, NodePort 30091), but with the issuer
+# http://keycloak.localhost:30091. Browsers resolve *.localhost to loopback, so the browser reaches it
+# through localhost:30091 (or an SSH tunnel to it); argocd-server reaches the same name through a
+# hostAlias to the kind node. One name for both sides = one issuer (the lesson of M15 and M20 7.2).
+command: ["/opt/keycloak/bin/kc.sh", "start-dev"]
+database: {vendor: dev-file}
+extraEnv: |
+  - name: KC_BOOTSTRAP_ADMIN_USERNAME
+    value: admin
+  - name: KC_BOOTSTRAP_ADMIN_PASSWORD
+    valueFrom: {secretKeyRef: {name: kc-admin, key: password}}
+  - name: KC_HOSTNAME
+    value: http://keycloak.localhost:30091
+http: {relativePath: "/"}
+service:
+  type: NodePort
+  httpNodePort: 30091
+resources:
+  requests: {cpu: 250m, memory: 768Mi}
+  limits: {memory: 1536Mi}

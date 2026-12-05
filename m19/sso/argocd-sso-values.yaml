@@ -1,0 +1,17 @@
+# M19 SSO demo - added on top of argocd-values.yaml with helm upgrade.
+# The node IP for the hostAlias is set on the command line (it changes when the cluster is recreated).
+configs:
+  cm:
+    url: http://localhost:8080                       # where the browser reaches Argo CD (port-forward)
+    oidc.config: |
+      name: Keycloak
+      issuer: http://keycloak.localhost:30091/realms/shop
+      clientID: argocd
+      clientSecret: $argocd-oidc:clientSecret        # key clientSecret of Secret argocd-oidc
+      requestedScopes: [openid, profile, email]
+  rbac:
+    policy.default: ""                               # no group, no rights
+    scopes: "[groups]"                               # match policy lines against the token's groups claim
+    policy.csv: |
+      g, shop-admins, role:admin
+      g, shop-staff, role:readonly
