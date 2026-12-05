@@ -594,4 +594,4 @@ Keep `localhost/web:1.0` in kind, the OCIR repository and the `ocir-pull` Secret
 | `podman login` returns `unauthorized` | username format or an old token | `<namespace>/Training/train-user$NN`; generate a new token (a user can hold at most two) |
 | `podman push` returns `denied` or `NAME_UNKNOWN` | repository missing, or in the wrong compartment | redo 9.2; the repo name must match `student$NN/web` exactly |
 | OKE Pod `ImagePullBackOff` | tag typo, no `ocir-pull`, or the Secret was created with an expired login | `kubectl describe pod`; recreate `ocir-pull` after a fresh `podman login` |
-| `lab: command not found`, or `lab-update` says `No lab repository configured` | VM built from a golden image older than 4 Dec 2026 | Use the old names: `lab-update`, `lab-kind`. No `~/lab/course`? `git clone https://github.com/workshop-training-labs/k8s-pe-student ~/lab/course` |
+| `lab: command not found`, or `lab-update` says `No lab repository configured` | Your VM was set up before 4 Dec 2026 (older lab tools) | Use the old names: `lab-update`, `lab-kind`. No `~/lab/course`? `git clone https://github.com/workshop-training-labs/k8s-pe-student ~/lab/course` |
