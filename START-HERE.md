@@ -28,4 +28,4 @@ Do this on your own laptop or on the lab VM's desktop (Chrome is installed there
 
 ## Then
 
-Open the [course guides](README.md) and start with [Module 1](m1/README.md).
+Keep the [cheat sheet](CHEATSHEET.md) ([PDF](CHEATSHEET.pdf)) open all week. Then open the [course guides](README.md) and start with [Module 1](m1/README.md).
