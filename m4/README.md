@@ -131,7 +131,7 @@ Error from server (Forbidden): pods is forbidden: User "ocid1.user.oc1..aaaa..."
 no
 ```
 
-On kind you're cluster-admin and etcd is a Pod you can read. On OKE you're one tenant among 35: your user (its OCID, from the token the OCI CLI made) is an admin of `student$NN` only, plus read access to nodes, storage classes and CRDs. etcd and the API server aren't Pods at all; Oracle runs, backs up and patches them.
+On kind you're cluster-admin and etcd is a Pod you can read. On OKE you're one tenant among 25: your user (its OCID, from the token the OCI CLI made) is an admin of `student$NN` only, plus read access to nodes, storage classes and CRDs. etcd and the API server aren't Pods at all; Oracle runs, backs up and patches them.
 
 **1.5 Storage that comes with the distribution.**
 

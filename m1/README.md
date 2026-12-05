@@ -130,7 +130,7 @@ podman ps --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'
 ## Exercise 6 — Install Metrics Server with Helm
 
 ```bash
-# The chart comes with the image (~/lab/charts): no download, so 35 students at once
+# The chart comes with the image (~/lab/charts): no download, so the whole class at once
 # don't depend on GitHub's release servers, which time out now and then.
 helm upgrade --install metrics-server ~/lab/charts/metrics-server-*.tgz \
   --namespace kube-system \
