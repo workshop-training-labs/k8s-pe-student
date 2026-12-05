@@ -338,6 +338,6 @@ kubectl -n kube-system get deploy metrics-server          # 1/1
 | `helm upgrade` fails with `another operation (install/upgrade/rollback) is in progress` | an interrupted upgrade left the release `pending-upgrade` | `helm history metrics-server -n kube-system`; `helm rollback metrics-server <last deployed> -n kube-system` |
 | `--dry-run=server` says `pending-upgrade`, `REVISION: 4` | that's what it would do; nothing was saved | `helm history` still ends at the last real revision |
 | HPA `TARGETS <unknown>` for more than a minute | no CPU request, or Metrics Server down | `kubectl describe hpa web`, read `Conditions` |
-| `ab: command not found` | old golden image | run the load in-cluster: `kubectl run load --image=docker.io/library/busybox:latest --image-pull-policy=IfNotPresent -- sh -c 'while true; do wget -q -O- http://web-nodeport/healthz >/dev/null; done'`, delete it afterwards |
+| `ab: command not found` | your VM was set up before `ab` was added | run the load in-cluster: `kubectl run load --image=docker.io/library/busybox:latest --image-pull-policy=IfNotPresent -- sh -c 'while true; do wget -q -O- http://web-nodeport/healthz >/dev/null; done'`, delete it afterwards |
 | `ab` reports `apr_socket_recv: Connection reset by peer` | `localhost` resolved to `::1` | use `127.0.0.1` as written |
 | Replicas never go above 1 | load too light for this VM | raise `-c` to 50, or lower `averageUtilization` to 30 |

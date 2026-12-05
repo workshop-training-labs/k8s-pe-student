@@ -17,7 +17,7 @@ Versions as on your lab VM (`~/lab/VERSIONS.txt`): Kubernetes 1.36, kind 0.33, P
 
 | Term | What it is | Where you meet it in the lab | Don't confuse with |
 |---|---|---|---|
-| Lab VM / golden image | Your own Oracle Linux 9 VM in OCI (2 OCPU, 32 GB), used as `student` without sudo. Every lab VM starts from the same golden image: tools, pinned versions, pre-pulled images and kernel settings for rootless kind. | `ssh -i ~/.ssh/k8s-pe-student … student@<VM_PUBLIC_IP>` | A container image: the golden image is a whole VM disk |
+| Lab VM | Your own Oracle Linux 9 VM in OCI (2 OCPU, 32 GB), used as `student` without sudo. Every lab VM is set up the same way: tools, pinned versions, pre-pulled images and kernel settings for rootless kind. | `ssh -i ~/.ssh/k8s-pe-student … student@<VM_PUBLIC_IP>` | A container image or a kind node: the lab VM is the whole machine your kind cluster runs on |
 | SSH tunnel to localhost:13389 | `-L 13389:127.0.0.1:3389` forwards a port on your laptop to the VM's Remote Desktop server, which listens only on the VM's loopback. | Remote Desktop client to `localhost:13389` | Opening port 3389 on the internet: it is never opened |
 | Rootless Podman | Podman running as `student` without root, using user namespaces. The course's only container engine. | `podman ps` | Docker: not used in this course (licensing); rootless Podman can't bind ports below 1024 |
 | kind | "Kubernetes in Docker", here driven by Podman: each Kubernetes node is a container on your VM. | `kind create cluster --config <file>` | Minikube or a VM-based cluster: kind nodes share your VM's kernel |
@@ -568,7 +568,6 @@ Also used here: image and OCIR (M2), Helm chart (M18), Gitea and Argo CD (M19), 
 [Gitea](#m19) (M19)  
 [GitOps](#m19) (M19)  
 [`git revert` rollback](#m19) (M19)  
-[golden image](#m1) (M1)  
 
 **H**  
 [Headless Service](#m9) (M9)  

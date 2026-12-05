@@ -6,7 +6,7 @@ Outline topics: 1.1 Why orchestration, 1.2 Architecture, 1.13 Networking model, 
 
 By the end of this lab each student can:
 
-- Check what the golden image configures on Oracle Linux 9 for rootless kind, and explain what each setting is for.
+- Check how your lab VM is set up on Oracle Linux 9 for rootless kind, and explain what each setting is for.
 - Build a 4-node kind cluster (1 control plane + 3 workers labelled with zones) and install Metrics Server with Helm 4.
 - Map every control plane and node component to how it actually runs: static Pod, DaemonSet, Deployment or systemd unit.
 - Trace a `kubectl apply` through the API server, etcd, controllers, scheduler and kubelet, using verbose logs and events.
@@ -67,9 +67,9 @@ If your laptop has VS Code, you can edit files and use a terminal on the lab VM 
 
 **If it fails:** "Permission denied (publickey)" means the `IdentityFile` path is wrong. On Windows, also run the `icacls` command from step 1 above. A connection that hangs at "Downloading VS Code Server" means the VM has no outbound internet, so tell your instructor.
 
-## Exercises 0-4: Check what the golden image set up
+## Exercises 0-4: Check how your VM is set up
 
-The golden image (`k8s-pe-golden.sh`) has already prepared your VM, so you don't install anything. Instead, confirm each setting and learn why rootless kind needs it.
+Your VM comes ready for the course, so you don't install anything. Instead, confirm each setting and learn why rootless kind needs it.
 
 ```bash
 cat ~/lab/VERSIONS.txt
