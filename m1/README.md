@@ -90,7 +90,7 @@ podman images
 - The controllers include cpuset, cpu, io, memory and pids.
 - The iptable_nat and ip6table_nat modules are loaded.
 - The inotify limits are 524288 and 512, and `Linger=yes`.
-- `podman images` lists `kindest/node` plus the pre-pulled lab images (busybox, nginx, redis, python, rabbitmq, postgres, curl).
+- `podman images` lists about 38 images, which is normal: two `kindest/node` images (the one for your cluster shows TAG `<none>` because it is pinned by digest; `v1.35.8` is kept for Module 16), the pre-pulled lab images (busybox, nginx, redis, python, rabbitmq, postgres, curl), and the images later modules need, listed in `~/lab/VERSIONS.txt`.
 
 | Setting | Where the image sets it | Without it |
 |---|---|---|
@@ -229,7 +229,33 @@ verb="GET" url="https://127.0.0.1:<port>/apis/apps/v1/namespaces/m1/deployments/
 verb="POST" url="https://127.0.0.1:<port>/apis/apps/v1/namespaces/m1/deployments?fieldManager=kubectl-client-side-apply&fieldValidation=Strict" status="201 Created"
 ```
 
-Run the same apply again: only a `GET ... status="200 OK"`, because nothing changed. Edit `replicas` in the file first and you also get a `PATCH`. (Drop the `/deployments` part of the filter to also see kubectl download the OpenAPI schema it validates your YAML against.)
+Three short experiments with the same filter:
+
+*A. The same apply again.*
+
+```bash
+kubectl apply -f ~/lab/work/web.yaml -v=6 2>&1 | grep -oE 'verb="[A-Z]+" url="[^"]+/deployments[^"]*" status="[^"]+"'
+```
+
+**Expected:** only `verb="GET" ... status="200 OK"`. kubectl compared the file with the live object, found nothing to change and sent nothing. Why it matters: `apply` is idempotent, so pipelines can run it on every commit.
+
+*B. Change one field.*
+
+```bash
+sed -i 's/replicas: 3/replicas: 4/' ~/lab/work/web.yaml
+kubectl apply -f ~/lab/work/web.yaml -v=6 2>&1 | grep -oE 'verb="[A-Z]+" url="[^"]+/deployments[^"]*" status="[^"]+"'
+sed -i 's/replicas: 4/replicas: 3/' ~/lab/work/web.yaml && kubectl apply -f ~/lab/work/web.yaml     # back to 3
+```
+
+**Expected:** `GET ... 200 OK`, then `verb="PATCH" url=".../deployments/web?fieldManager=kubectl-client-side-apply&fieldValidation=Strict" status="200 OK"`. Only the difference is sent, not the whole object. Why it matters: two tools that each own different fields don't overwrite each other's changes.
+
+*C. All requests, not just Deployments.*
+
+```bash
+kubectl apply -f ~/lab/work/web.yaml -v=6 2>&1 | grep -oE 'verb="[A-Z]+" url="[^"]+" status="[^"]+"'
+```
+
+**Expected:** also `GET .../openapi/v3` and `GET .../openapi/v3/apis/apps/v1?hash=...`: the schema kubectl validates your YAML against (`fieldValidation=Strict`) and uses to build the patch. kubectl caches it in `~/.kube/cache`, so after a first download you may also see `GET .../api` and `.../apis` only once. Why it matters: a typo in a field name is caught here, before anything reaches the cluster.
 
 **8.2 Who did what?**
 
@@ -317,10 +343,31 @@ kubectl describe node lab-worker3 | grep -A3 -E '^Taints|^Conditions'
 
 **Expected:** the taints `node.kubernetes.io/unreachable:NoExecute` and `NoSchedule`, and conditions showing `Unknown` ("Kubelet stopped posting node status"). Pods on that node are evicted after their default `tolerationSeconds: 300`. Look for it with `kubectl get pod <pod> -o yaml | grep -A4 tolerations`.
 
+Which Pods are on the broken node, and what happens to them?
+
+```bash
+kubectl get pods -A -o wide --field-selector spec.nodeName=lab-worker3
+kubectl get pods -A -o custom-columns='NS:.metadata.namespace,POD:.metadata.name,NODE:.spec.nodeName,PHASE:.status.phase,READY:.status.conditions[?(@.type=="Ready")].status' | grep -E 'NODE|lab-worker3'
+```
+
+Optional, if you have 6 minutes: in your second terminal run `kubectl get pods -o wide -w` and watch. Otherwise read the table. Predict first, then compare (measured on a lab VM):
+
+| Time after `systemctl stop kubelet` | Node | Pods on lab-worker3 |
+|---|---|---|
+| 0-40 s | `Ready` | `Running`, Ready `True`: nobody has noticed yet |
+| about 40-60 s | `NotReady` | still `Running`, but Ready `False`: removed from Service endpoints. The containers still run; only the kubelet stopped |
+| about 6 min (5 min after NotReady) | `NotReady` | your `web` Pod turns `Terminating` and a replacement starts on another worker (the default toleration `unreachable:NoExecute` for 300 s ran out) |
+| until the kubelet returns | `NotReady` | stuck in `Terminating`: deleting needs the kubelet to confirm, and Kubernetes never assumes a silent node is dead |
+| always | | the DaemonSet Pods (`kindnet`, `kube-proxy`) are never evicted |
+
+Why it matters: on a NotReady node the status column lies (`Running` is the last thing the kubelet reported), eviction takes 5 minutes by default, and a Pod stuck in `Terminating` is deliberate safety: two copies of a database must never run at once. On OKE, the cloud controller deletes the Node object when the VM is really gone, and the Pods go with it.
+
 ```bash
 podman exec lab-worker3 systemctl start kubelet
 kubectl get nodes                          # Ready again
 ```
+
+Any Pod stuck in `Terminating` disappears within about 30 seconds once the kubelet is back.
 
 ## Exercise 10 — The networking model
 
@@ -384,17 +431,25 @@ podman exec lab-control-plane sed -i 's/--secure-port=6443/--secure-port=6444/' 
 ```
 </details>
 
-*Symptom:* `kubectl get nodes` fails with connection refused or EOF.
+*Symptom:* `kubectl get nodes` fails with `connection reset`, `connection refused` or `EOF`.
 
 <details><summary>Diagnosis and fix</summary>
 
-`podman ps` shows the node is up, then `podman exec lab-control-plane crictl ps -a | grep apiserver`, then `crictl logs <id>` or the manifest shows the port change. Fix:
+`podman ps` shows the node container is up. `crictl` exists only inside the node containers, so run it through `podman exec`:
+
+```bash
+podman exec lab-control-plane crictl ps -a | grep apiserver
+podman exec lab-control-plane crictl logs --tail 20 <CONTAINER-ID>     # the first column, not the IMAGE column
+podman exec lab-control-plane grep -n -E 'secure-port|port: ' /etc/kubernetes/manifests/kube-apiserver.yaml
+```
+
+The apiserver is `Running` (ATTEMPT `0`): the kubelet restarted the static Pod when the manifest changed. But it now serves on 6444, while Podman forwards your kubeconfig's port to 6443. Its logs don't mention the port, but the manifest grep shows `--secure-port=6444`. Its health probes still aim at the old port, but the startup probe allows about 4 minutes, so for the first minutes nothing restarts. "Running" is not "reachable". Fix:
 
 ```bash
 podman exec lab-control-plane sed -i 's/--secure-port=6444/--secure-port=6443/' /etc/kubernetes/manifests/kube-apiserver.yaml
 ```
 
-Wait about 30 s.
+Wait about 10-30 s.
 </details>
 
 **Challenge B — "a worker went NotReady".**
