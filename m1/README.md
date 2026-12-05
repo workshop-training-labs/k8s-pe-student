@@ -15,6 +15,8 @@ By the end of this lab each student can:
 
 **Time:** about 2.5 hours (login and image checks 15 min, cluster 20 min, architecture tour 60 min, break-fix 45 min, networking 30 min).
 
+Key terms: [GLOSSARY.md#m1](../GLOSSARY.md#m1)
+
 **You need:** your lab VM's IP address, the shared SSH key `k8s-pe-student`, the `student` password, and your seat number (all on your sign-in slip).
 
 ## Before you start: log in to your lab VM

@@ -74,4 +74,5 @@ ssh -i ~/.ssh/k8s-pe-student -o ServerAliveInterval=30 -L 13389:127.0.0.1:3389 s
 - **Guides:** `~/lab/course/mN/README.md`, or this repository on GitHub.
 - **Slides (PDF):** `~/lab/course/slides/`, or the links in the [README](README.md).
 - **Day 1 start:** [START-HERE.md](START-HERE.md).
+- **Terms:** [GLOSSARY.md](GLOSSARY.md), module by module with an A-Z index.
 - **Your work:** `~/lab/work/`. Push anything you want to keep to your own GitHub before the course ends: the lab VMs are deleted afterwards.

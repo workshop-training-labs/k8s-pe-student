@@ -4,6 +4,8 @@ Outline topics 3.3 to 3.5. You install Istio's control plane on kind, put the we
 
 **Time:** about 2 hours.
 
+Key terms: [GLOSSARY.md#m10](../GLOSSARY.md#m10)
+
 **You need:** the baseline (kind cluster, `localhost/web:1.0` and `1.1` in kind). Behind? `lab start m10`. `istioctl` 1.30.4 is on the VM; the class OKE cluster runs the same Istio version as an OKE add-on.
 
 ## Before you start

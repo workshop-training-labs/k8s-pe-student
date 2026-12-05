@@ -4,6 +4,8 @@ Outline topics 1.10 to 1.12. You give the web app the three probes and watch wha
 
 **Time:** about 2 hours (Exercise 1: 50 min, Exercise 2: 35 min, Exercise 3: 20 min, break-fix: 15 min).
 
+Key terms: [GLOSSARY.md#m3](../GLOSSARY.md#m3)
+
 **You need:** M2 done (the image `localhost/web:1.0` in kind). Everything runs on kind.
 
 ## Before you start

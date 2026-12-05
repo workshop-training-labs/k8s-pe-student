@@ -5,6 +5,8 @@ Everything you need for the hands-on labs. It is already on your lab VM in `~/la
 > **Day 1, first 15 minutes: [START-HERE.md](START-HERE.md)** (connect to your lab VM, activate your Red Hat Developer Sandbox for Module 4).
 
 > **Keep handy all week: [CHEATSHEET.md](CHEATSHEET.md)** ([PDF](CHEATSHEET.pdf)): connecting, the `lab` command, contexts, port rules and quick fixes.
+>
+> **New word? [GLOSSARY.md](GLOSSARY.md)** ([PDF](GLOSSARY.pdf)): every course term, module by module, with an A-Z index.
 
 ## Lab guides
 

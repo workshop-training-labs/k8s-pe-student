@@ -4,6 +4,8 @@ Outline topic 4.4, plus the LDAP note. You run a company directory (OpenLDAP), p
 
 **Time:** about 2 hours.
 
+Key terms: [GLOSSARY.md#m14](../GLOSSARY.md#m14)
+
 **You need:** the kind cluster. Behind? `lab start m14`. OpenLDAP and Keycloak are installed here and removed in the clean-up.
 
 ## Before you start

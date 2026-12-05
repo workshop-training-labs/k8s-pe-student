@@ -4,6 +4,8 @@ Outline topics 3.6 to 3.8. You follow a PersistentVolumeClaim from Pending to Bo
 
 **Time:** about 1 hour 15 minutes.
 
+Key terms: [GLOSSARY.md#m11](../GLOSSARY.md#m11)
+
 **You need:** the kind cluster. No catch-up script: this module creates everything it uses.
 
 ## Before you start

@@ -4,6 +4,8 @@ Outline topics 1.3 and 1.5. You ask your kind cluster and the shared OKE cluster
 
 **Time:** about 1 hour 45 minutes (Exercise 1: 25 min, Exercise 2: 15 min, Exercise 3: 10 min, Exercise 4: 40 min, break-fix: 15 min).
 
+Key terms: [GLOSSARY.md#m4](../GLOSSARY.md#m4)
+
 **You need:** M2 done, including Exercises 8 and 9 on OKE (context `oke`, namespace `student$NN`, OCI CLI working). For Exercise 4: your Red Hat account with the **Developer Sandbox** activated (the pre-course email). Everything runs from your lab VM.
 
 ## Before you start

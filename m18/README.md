@@ -4,6 +4,8 @@ Outline topic 5.2. In M7 you *installed* other people's charts. Now you write on
 
 **Time:** about 1 hour 45 minutes.
 
+Key terms: [GLOSSARY.md#m18](../GLOSSARY.md#m18)
+
 **You need:** the baseline (kind cluster `lab` with `localhost/web:1.0`; on OKE your namespace `student$NN`, the OCIR repo `student$NN/web` with `web:1.0` and the Secret `ocir-pull` from M2). Behind? `lab start m18`.
 
 ## Before you start

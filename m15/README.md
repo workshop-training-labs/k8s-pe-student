@@ -4,6 +4,8 @@ Outline topic 4.5, plus the integrated security lab. You put Apache APISIX in fr
 
 **Time:** about 2 hours.
 
+Key terms: [GLOSSARY.md#m15](../GLOSSARY.md#m15)
+
 **You need:** the kind cluster. Behind? `lab start m15`. APISIX, cert-manager and Keycloak are installed here and removed in the clean-up.
 
 ## Before you start

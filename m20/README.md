@@ -4,6 +4,8 @@ All outline topics, and the course overview's "How the tools fit together". No n
 
 **Time:** 75 minutes for the core (Exercises 0, 2, 3, 4 and incident 7.1). Exercises 1, 5, 6 and incidents 7.2-7.3 are optional: do them if you have time, or after the course.
 
+Key terms: [GLOSSARY.md#m20](../GLOSSARY.md#m20)
+
 **You need:** your VM, the OKE context `oke`, the OCIR repos from M2 and M18 (`student$NN/web`, `student$NN/charts/shop`) and `~/lab/work/m19/shop-deploy/` from M19 (the setup recreates it if missing). Run `lab start m20` first: it installs the platform (about 3 minutes).
 
 ## The picture

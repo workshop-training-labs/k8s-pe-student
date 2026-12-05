@@ -4,6 +4,8 @@ Outline topic 5.1. You find one failing request among three replicas with label-
 
 **Time:** about 1 hour 45 minutes.
 
+Key terms: [GLOSSARY.md#m17](../GLOSSARY.md#m17)
+
 **You need:** the baseline (kind cluster `lab` with `localhost/web:1.0`). Behind? `lab start m17`. Fluent Bit is installed here and removed in the clean-up.
 
 ## Before you start

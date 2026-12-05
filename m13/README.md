@@ -4,6 +4,8 @@ Outline topics 4.1 and 4.2. You build a small certificate authority with cert-ma
 
 **Time:** about 2 hours (kind: 1 h 20 min; OKE: 40 min).
 
+Key terms: [GLOSSARY.md#m13](../GLOSSARY.md#m13)
+
 **You need:** the baseline (kind cluster, `localhost/web:1.0` in kind; on OKE your namespace `student$NN` and your OCI CLI from M2). Behind? `lab start m13`.
 
 > Exercises 1 to 3 and the break-fix are tested on kind. **Exercise 4 (OCI Vault on OKE) is not tested yet**: it needs the instructor's ESO installation and IAM policy on the class cluster. Its blocks still say **Expected (draft)**.
