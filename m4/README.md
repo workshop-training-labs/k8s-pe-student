@@ -10,7 +10,7 @@ Key terms: [GLOSSARY.md#m4](../GLOSSARY.md#m4)
 
 ## Before you start
 
-**Starting state:** kind cluster `lab` (M1), the `oke` context in your kubeconfig and a working OCI CLI (M2 Exercise 8), and on OKE your namespace `student$NN` with the `ocir-pull` Secret and the image `student$NN/web:1.0` in OCIR (M2 Exercise 9). M4 has no catch-up script: `lab start m4` prints "no catch-up step".
+**Starting state:** kind cluster `lab` (M1), the `oke` context in your kubeconfig and a working OCI CLI (M2 Exercise 8), and on OKE your namespace `student$NN` with the `ocir-pull` Secret and the image `student$NN/web:1.0` in OCIR (M2 Exercise 9). M4 has no catch-up script: `lab start m4` prints "no catch-up step". The break-fix also needs `localhost/web:1.0` inside kind (M2 Exercise 1.5). If you ran `lab cluster` since M2, load it again: `rm -f /tmp/web-1.0.tar && podman save localhost/web:1.0 -o /tmp/web-1.0.tar && kind load image-archive /tmp/web-1.0.tar --name lab`.
 
 ```bash
 lab status                         # cluster 'lab' with 4 of 4 nodes Ready?
@@ -535,4 +535,5 @@ cd ~/lab/work && lab status
 | `oc new-project`: forbidden | the Sandbox allows only your own project | that's the point of 4.2; carry on |
 | `oc start-build`: `no such file Containerfile` | the patch in 4.3 didn't apply | `oc get bc web -o yaml \| grep -i dockerfilePath` |
 | After `unset KUBECONFIG`, kind and OKE are back but the Sandbox is gone | expected: the Sandbox lives in `~/.kube/sandbox.kubeconfig` | `export KUBECONFIG=$HOME/.kube/sandbox.kubeconfig` again |
+| Break-fix on **kind**: `ImagePullBackOff` for `localhost/web:1.0` | the kind cluster was recreated (`lab cluster`) after M2, so the image is gone from the nodes | load it again (Before you start) |
 | Break-fix: still `ImagePullBackOff` with the OCIR image | no `imagePullSecrets`, or `ocir-pull` missing | `kubectl --context oke get secret ocir-pull`; M2 9.5 |
