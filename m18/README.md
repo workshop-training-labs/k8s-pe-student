@@ -389,7 +389,18 @@ printf '%s' "$TOKEN" | helm registry login "$REG" -u "$NS/Training/train-user$NN
 unset TOKEN
 ```
 
-**Expected** *(draft)*: the repository JSON, then `Login Succeeded`. Use the auth token from M2 (or generate a new one: a user can hold two). Helm keeps its own registry login, separate from Podman's.
+**Expected:** the repository JSON (`"display-name": "student$NN/charts/shop"`, `"is-public": false`), then `Login Succeeded`.
+
+You can't view the M2 auth token again in the Console. If you didn't keep it, generate a new one (a user can hold two), then **wait 2-5 minutes** before logging in: a brand-new token is refused with `401 ... Unauthorized` at first, the same lag as a new API key. A refused login writes nothing.
+
+Check where Helm stored the login:
+
+```bash
+ls -l ~/.config/helm/registry/config.json
+grep -o '"ocir[^"]*"' ~/.config/helm/registry/config.json
+```
+
+**Expected:** `-rw-------`, and one entry `"ocir.ap-hyderabad-1.oci.oraclecloud.com"`. Why it matters: Helm keeps its own login file, separate from Podman's. It is only base64-encoded (protected by the file mode), and it survives a reboot, unlike Podman's login in `$XDG_RUNTIME_DIR`. Logging out of one doesn't log you out of the other.
 
 **6.3 Push and inspect.**
 
@@ -398,10 +409,12 @@ helm push shop-0.1.0.tgz oci://$REG/$NS/student$NN/charts
 helm show chart oci://$REG/$NS/student$NN/charts/shop --version 0.1.0
 ```
 
-**Expected** *(draft)*:
+**Expected** (about a second for the push):
 
 ```
 Pushed: ocir.ap-hyderabad-1.oci.oraclecloud.com/<ns>/student07/charts/shop:0.1.0
+Digest: sha256:…
+Pulled: ocir.ap-hyderabad-1.oci.oraclecloud.com/<ns>/student07/charts/shop:0.1.0
 Digest: sha256:…
 apiVersion: v2
 appVersion: "1.0"
@@ -426,9 +439,10 @@ kubectl --context oke run curl --rm -i --restart=Never --image=$REG/$NS/student$
   python -c "import urllib.request,json;print(json.load(urllib.request.urlopen('http://shop-web/api/info'))['title'])"
 ```
 
-**Expected** *(draft)*:
+**Expected** (the rollout takes about 10 seconds):
 
 ```
+Pulled: ocir.ap-hyderabad-1.oci.oraclecloud.com/<ns>/student07/charts/shop:0.1.0
 NAME: shop
 NAMESPACE: student07
 STATUS: deployed
@@ -437,7 +451,7 @@ deployment "shop-web" successfully rolled out
 Shop on OKE
 ```
 
-The chart, the image and the pull Secret all come from OCIR. `--no-hooks` and `redis.enabled=false` keep OKE from pulling busybox and Redis from Docker Hub: 25 students behind one NAT gateway would hit its pull limit. The page notes that Redis is missing and still works (M2). The test Pod uses your own web image for the same reason.
+The chart, the image and the pull Secret all come from OCIR. `--no-hooks` and `redis.enabled=false` keep OKE from pulling busybox and Redis from Docker Hub: 25 students behind one NAT gateway would hit its pull limit. Without Redis the page still works (M2), but `/readyz` would answer 503 forever because it pings Redis (M3). So the chart's readiness probe uses `/healthz` when `redis.enabled` is false; look for the `if .Values.redis.enabled` in `templates/web-deployment.yaml`. The test Pod uses your own web image for the same reason.
 
 ## Break-fix challenge
 
@@ -496,5 +510,7 @@ Keep `~/lab/work/m18/shop/` and the OCIR repository `student$NN/charts/shop`: M1
 | `values don't meet the specifications of the schema` | a typo or a wrong type in values | read the path it names, e.g. `/web` |
 | `mapping values are not allowed` / `did not find expected key` | wrong `nindent` | `helm template … --debug` and count the spaces |
 | Redis password changes on every upgrade | `lookup` doesn't work in `helm template` or client dry runs | expected there; real installs keep it |
+| `helm registry login`: `authenticating to "<registry>": ... response status code 401: authentication error: Unauthorized` | wrong or not-yet-active auth token, username without `/Training/`, or `NN` empty | `echo "$NS/Training/train-user$NN"`; wait 2-5 minutes after generating a token; generate a new one if you lost it |
+| OKE Pods `0/1 Running`, events `Readiness probe failed: ... 503` | your chart's readiness probe is `/readyz` while `redis.enabled=false` | copy `templates/web-deployment.yaml` from `~/lab/course/m18/solution/` again (6.4 explains the `if`), package, push, reinstall |
 | `helm push`: `unauthorized` or `denied` | not logged in, wrong username, or repository missing | 6.2; username `<ns>/Training/train-user$NN`; repo `student$NN/charts/shop` in oke-lab |
 | OKE Pod `ImagePullBackOff` | missing `imagePullSecrets` or wrong repository | `--set 'imagePullSecrets[0].name=ocir-pull'`; check the image path |
