@@ -63,6 +63,7 @@ ssh -i ~/.ssh/k8s-pe-student -o ServerAliveInterval=30 -L 13389:127.0.0.1:3389 s
 | You skipped or broke an earlier module | `lab start mN` for the module you are starting |
 | You want to redo an earlier module | Finish your current module's clean-up (or `lab cluster` for a fresh cluster), then `lab start mN`. It only adds what module N needs and never removes what a later module installed |
 | Can't copy text from the desktop to your laptop | In the desktop's terminal use right-click → Copy (Ctrl+Shift+C doesn't reach Windows over RDP). Easier: run commands in your SSH window |
+| Chrome asks for a keyring password | Click **Cancel** |
 | `ImagePullBackOff` on OKE | Check the image path, the tag and the `ocir-pull` Secret (Module 2, exercise 9) |
 
 ## 6. Getting help on Zoom
