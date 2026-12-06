@@ -197,10 +197,12 @@ oci ce cluster get --cluster-id "$CLUSTER" --output table --query 'data.{name:na
 +-----------------+------------+--------------------+------------------+------------------------+---------+
 | FLANNEL_OVERLAY | k8s-pe-oke | 129.225.77.33:6443 | ENHANCED_CLUSTER | ['v1.37.0', 'v1.37.1'] | v1.36.4 |
 +-----------------+------------+--------------------+------------------+------------------------+---------+
+etag: <hash>--gzip
 ```
 
 - `ENHANCED_CLUSTER`: OKE's paid tier (per cluster-hour) with add-ons, workload identity (M13) and a financially backed SLA. A `BASIC_CLUSTER` has a free control plane and fewer features.
 - `public`: the API endpoint your kubeconfig talks to. Nodes are in a private subnet with no public IPs.
+- `etag`: the resource version OCI uses for safe concurrent updates, like `resourceVersion` in Kubernetes.
 - `upgrades`: the versions OKE offers from here. Upgrading the control plane is one OCI call; the nodes follow separately, pool by pool (M16).
 
 **2.2 Add-ons and versions.**
@@ -216,18 +218,35 @@ oci ce cluster-options get --cluster-option-id all --query 'data."kubernetes-ver
 +-------------------------+--------------------------+
 | name                    | version                  |
 +-------------------------+--------------------------+
-| CertManager             | v1.21.2+261029           |
+| CertManager             | v1.21.3+261112           |
 | CoreDNS                 | v1.12.2-fips-73          |
 | Flannel                 | v0.27.3-r1-9581c01061a-1 |
 | Istio                   | v1.30.4+261029           |
 | KubeProxy               | v1.36.4+261103           |
-| KubernetesMetricsServer | v0.9.0+261029            |
+| KubernetesMetricsServer | v0.9.0+261123            |
 | NodeProblemDetector     | v0.8.20                  |
 | NvidiaGpuPlugin         | v0.19.0+260417           |
 | ObservabilityAgent      | v1.0.0                   |
 +-------------------------+--------------------------+
 ["v1.34.0","v1.34.1","v1.34.2","v1.34.10","v1.35.0","v1.35.2","v1.36.0","v1.36.1","v1.36.4","v1.37.0","v1.37.1"]
 ```
+
+Your versions may be newer: unless an add-on is pinned, OKE updates it automatically (CertManager and Metrics Server changed between 3 and 6 Dec). To see whether one is pinned:
+
+```bash
+oci ce cluster get-addon --cluster-id "$CLUSTER" --addon-name CertManager --query 'data.{pinned:version,installed:"current-installed-version"}'
+```
+
+**Expected:**
+
+```
+{
+  "installed": "v1.21.3+261112",
+  "pinned": null
+}
+```
+
+`pinned` is `null` when OKE keeps the add-on up to date for you, and a version (for example `v1.30.4` for Istio on this cluster) when someone pinned it.
 
 Even CoreDNS, kube-proxy and the CNI are add-ons Oracle versions and patches. On kind, the same components come with the node image and you upgrade them yourself by recreating the cluster. OKE offers only a few minor versions at a time (here 1.34 to 1.37), so a cluster that is never upgraded falls out of support within about a year.
 
