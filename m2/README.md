@@ -517,6 +517,8 @@ kubectl describe resourcequota,limitrange              # your namespace's guard 
 
 Every `kubectl` call against OKE runs `oci ce cluster generate-token` to get a short-lived token from your API key, so it's slower than kind by about a second. Switching back is one command: `kubectl config use-context kind-lab`. Always look at the context in your prompt before you run `delete`.
 
+> **Optional: see it in Headlamp.** Your desktop has a graphical viewer: **Applications → Development → Headlamp** (or the desktop icon; if XFCE asks, click **Launch Anyway**). It reads the same `~/.kube/config`, so `kind-lab` and `oke` both appear. On `oke` you may only see your own namespace, so add it once: gear icon (top right) → **Cluster** → `oke` → **Allowed namespaces** → type `student$NN` (your number, e.g. `student07`) → **+**. Then **Workloads → Pods** shows your Pods. It's only a viewer: the exercises stay with `kubectl`.
+
 ## Exercise 9: Push to OCIR and run on OKE (1.4, 1.7)
 
 **9.1 Set the registry details.**
