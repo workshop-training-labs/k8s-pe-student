@@ -10,7 +10,7 @@ Key terms: [GLOSSARY.md#m4](../GLOSSARY.md#m4)
 
 ## Before you start
 
-**Starting state:** kind cluster `lab` (M1), the `oke` context in your kubeconfig and a working OCI CLI (M2 Exercise 8), and on OKE your namespace `student$NN` with the `ocir-pull` Secret and the image `student$NN/web:1.0` in OCIR (M2 Exercise 9). M4 has no catch-up script: `lab start m4` prints "no catch-up step".
+**Starting state:** kind cluster `lab` (M1), the `oke` context in your kubeconfig and a working OCI CLI (M2 Exercise 8), and on OKE your namespace `student$NN` with the `ocir-pull` Secret and the image `student$NN/web:1.0` in OCIR (M2 Exercise 9). M4 has no catch-up script: `lab start m4` prints "no catch-up step". The break-fix also needs `localhost/web:1.0` inside kind (M2 Exercise 1.5). If you ran `lab cluster` since M2, load it again: `rm -f /tmp/web-1.0.tar && podman save localhost/web:1.0 -o /tmp/web-1.0.tar && kind load image-archive /tmp/web-1.0.tar --name lab`.
 
 ```bash
 lab status                         # cluster 'lab' with 4 of 4 nodes Ready?
@@ -268,29 +268,52 @@ Oracle patches the API server, because OKE manages the control plane (you still 
 
 ## Exercise 4: OpenShift on the Developer Sandbox (1.5)
 
-OpenShift is Kubernetes plus a platform: a web console, a built-in image registry and builds, Routes for HTTP(S) entry, Projects, and strict security defaults. The **Developer Sandbox** gives you one project on a shared OpenShift cluster for 30 days. You aren't cluster-admin there, just as on OKE.
+OpenShift is Kubernetes plus a platform: a web console, a built-in image registry and builds, Routes for HTTP(S) entry, Projects, and strict security defaults. The **Developer Sandbox** gives you a project on a shared OpenShift cluster for 30 days. You aren't cluster-admin there, just as on OKE. About 15 minutes of typing; the build in 4.3 takes about a minute.
 
-> **Status:** the Expected blocks marked *(draft)* in this exercise are being checked on a live Sandbox; your output may differ in details.
+**4.1 Log in with `oc`.** Do the browser part in **Chrome on the VM** (bookmark the Sandbox page), so the token never leaves the VM. In the Sandbox, click **Launch** on the OpenShift tile, then your user name (top right) → **Copy login command** → log in again if asked → **Display Token**. Keep that page open: you need the token and the server URL.
 
-**4.1 Log in with `oc`.** Use a separate kubeconfig file so your kind and OKE contexts stay as they are. In the Sandbox web console, open your user name (top right), then **Copy login command**, **Display Token**, and copy the token and the server URL.
+First point this terminal at a separate kubeconfig file, so `oc login` can't touch your kind and OKE contexts:
 
 ```bash
 export KUBECONFIG=$HOME/.kube/sandbox.kubeconfig        # this terminal only
+echo $KUBECONFIG
+```
+
+**Expected:**
+
+```
+/home/student/.kube/sandbox.kubeconfig
+```
+
+Do this again in every new terminal you use for the Sandbox. If you skip it, `oc login` writes into `~/.kube/config` and makes the Sandbox your current context, and your prompt changes from `(kind-lab:...)` to an `openshiftapps` context (Troubleshooting has the recovery).
+
+```bash
 read -rp 'Server (https://api....:6443): ' SERVER
 read -rsp 'Token (sha256~...): ' TOKEN; echo
 oc login --server="$SERVER" --token="$TOKEN"; unset TOKEN
+oc project "$(oc whoami)-dev"
 oc whoami
 oc project
 ```
 
-**Expected (draft):**
+**Expected:**
 
 ```
-Logged into "https://api.<cluster>.openshiftapps.com:6443" as "<your-user>" using the token provided.
-You have one project on this server: "<your-user>-dev"
+Logged into "https://api.<cluster>.p1.openshiftapps.com:6443" as "<your-user>" using the token provided.
+
+You have access to the following projects and can switch between them with 'oc project <projectname>':
+
+    openshift-virtualization-os-images
+    sandbox-shared-models
+    <your-user>-dev
+
+Using project "".
+Now using project "<your-user>-dev" on server "https://api.<cluster>.p1.openshiftapps.com:6443".
 <your-user>
-Using project "<your-user>-dev" on server "https://api.<cluster>.openshiftapps.com:6443".
+Using project "<your-user>-dev" on server "https://api.<cluster>.p1.openshiftapps.com:6443".
 ```
+
+The two extra projects are shared, read-only ones (OpenShift Virtualization images and shared AI models). Yours is `<your-user>-dev`; because you can see three, `oc login` picks none, so you choose yours with `oc project`.
 
 `oc` is `kubectl` plus OpenShift commands: every `kubectl` command you know works with `oc`, and `kubectl` itself works with this kubeconfig too.
 
@@ -299,19 +322,19 @@ Using project "<your-user>-dev" on server "https://api.<cluster>.openshiftapps.c
 ```bash
 oc new-project m4-test
 oc auth can-i create pods
-oc get project $(oc project -q) -o jsonpath='{.metadata.annotations}' | tr , '\n' | grep -E 'uid-range|requester'
+oc get project $(oc project -q) -o json | jq -r '.metadata.annotations | to_entries[] | select(.key|test("uid-range|requester")) | "\(.key)=\(.value)"'
 ```
 
-**Expected (draft):**
+**Expected:**
 
 ```
 Error from server (Forbidden): You may not request a new project via this API.
 yes
-"openshift.io/requester":"<your-user>"
-"openshift.io/sa.scc.uid-range":"1001230000/10000"
+openshift.io/requester=<your-user>
+openshift.io/sa.scc.uid-range=1013390000/10000
 ```
 
-On OpenShift you ask for a Project, and the platform creates the namespace with your role binding, quotas and a **UID range**. The Sandbox doesn't let you request more. Remember the UID range: it explains 4.5.
+On OpenShift you ask for a Project, and the platform creates the namespace with your role binding, quotas and a **UID range** (yours will differ). The Sandbox doesn't let you request more. Remember the UID range: it explains 4.5.
 
 **4.3 Build the course app inside the cluster.** OpenShift has its own registry and build system. You upload the app's source folder; OpenShift builds it with the same Containerfile you used in M2.
 
@@ -322,13 +345,25 @@ oc start-build web --from-dir ~/lab/course/app/web --follow | tail -5
 oc get imagestream web
 ```
 
-**Expected (draft):**
+**Expected** (about a minute; the middle of the build log is cut here):
 
 ```
+    * A Docker build using binary input will be created
+      * The resulting image will be pushed to image stream tag "web:latest"
+      * A binary build was created, use 'oc start-build --from-dir' to trigger a new build
+
+--> Creating resources with label build=web ...
+    imagestream.image.openshift.io "web" created
+    buildconfig.build.openshift.io "web" created
+--> Success
+buildconfig.build.openshift.io/web patched
+Uploading directory "/home/student/lab/course/app/web" as binary input for the build ...
+Copying config sha256:...
+Writing manifest to image destination
 Successfully pushed image-registry.openshift-image-registry.svc:5000/<your-user>-dev/web@sha256:...
 Push successful
-NAME   IMAGE REPOSITORY                                                   TAGS     UPDATED
-web    default-route-openshift-image-registry.apps.<cluster>/<your-user>-dev/web   latest   10 seconds ago
+NAME   IMAGE REPOSITORY                                                                              TAGS     UPDATED
+web    default-route-openshift-image-registry.apps.<cluster>.p1.openshiftapps.com/<your-user>-dev/web   latest   2 seconds ago
 ```
 
 A **BuildConfig** describes how to build; a **Build** is one run; an **ImageStream** tracks the result in the internal registry. On kind and OKE you built with Podman and pushed yourself (M2).
@@ -343,13 +378,22 @@ HOST=$(oc get route web -o jsonpath='{.spec.host}')
 curl -s https://$HOST/api/info | jq -c '{title,pod,namespace}'
 ```
 
-**Expected (draft):**
+**Expected** (parts):
 
 ```
+--> Found image 0f01d72 (46 seconds old) in image stream "<your-user>-dev/web" under tag "latest" for "web"
+...
+--> Success
+    Application is not exposed. You can expose services to the outside world by executing one or more of the commands below:
+     'oc expose service/web'
+...
+Waiting for deployment "web" rollout to finish: 0 of 1 updated replicas are available...
 deployment "web" successfully rolled out
 route.route.openshift.io/web created
-{"title":"Running on OpenShift","pod":"web-6d9f...","namespace":"<your-user>-dev"}
+{"title":"Running on OpenShift","pod":"web-74fd787d99-dqwmx","namespace":"unknown"}
 ```
+
+`oc expose` would make a plain-HTTP Route; we create an `edge` Route instead to get TLS. **`"namespace":"unknown"`** is a lesson too: the app reads `POD_NAMESPACE`, which the manifest you wrote in M2 sets from the Downward API. `oc new-app` generated its own Deployment and doesn't set it. A generated manifest is quick; the one you own says exactly what the app gets.
 
 A **Route** is OpenShift's HTTP(S) entry. It existed before Ingress, terminates TLS at the cluster's router (`edge`) and gives you a public host name with a valid certificate. On OKE you'd use a LoadBalancer Service or the Gateway API (M9).
 
@@ -361,38 +405,47 @@ oc exec deploy/web -- id
 podman run --rm localhost/web:1.0 id
 ```
 
-**Expected (draft):**
+**Expected** (the first UID comes from your range in 4.2):
 
 ```
 restricted-v2
-uid=1001230000(1001230000) gid=0(root) groups=0(root),1001230000
+uid=1013390000(1013390000) gid=0(root) groups=0(root),1013390000
 uid=10001(10001) gid=0(root) groups=0(root)
 ```
 
-The image says `USER 10001`, yet OpenShift ran it as `1001230000`, a UID from your project's range. The **restricted-v2 SecurityContextConstraint** (SCC) forces a random non-root UID, drops all capabilities and blocks privilege escalation, for every Pod, by default. Our image works because it owns nothing and only needs to read its files. Many public images assume root:
+The image says `USER 10001`, yet OpenShift ran it as `1013390000`, a UID from your project's range. The **restricted-v2 SecurityContextConstraint** (SCC) forces a random non-root UID, drops all capabilities and blocks privilege escalation, for every Pod, by default. Our image works because it owns nothing and only needs to read its files. Many public images assume root:
 
 ```bash
 oc run root-test --image=docker.io/library/nginx:1.27
-sleep 20; oc get pod root-test; oc logs root-test | tail -2
+sleep 20; oc get pod root-test; oc logs root-test | tail -1
 ```
 
-**Expected (draft):**
+**Expected** (STATUS is `Error` or `CrashLoopBackOff`: it alternates):
 
 ```
-NAME        READY   STATUS             RESTARTS     AGE
-root-test   0/1     CrashLoopBackOff   1 (5s ago)   20s
-... [emerg] 1#1: mkdir() "/var/cache/nginx/client_temp" failed (13: Permission denied)
+NAME        READY   STATUS   RESTARTS      AGE
+root-test   0/1     Error    2 (14s ago)   21s
+nginx: [emerg] mkdir() "/var/cache/nginx/client_temp" failed (13: Permission denied)
 ```
 
 The same image runs fine on kind and OKE, where nothing stops a container from running as root. On OpenShift you choose a non-root image (`nginxinc/nginx-unprivileged`) or ask an admin for a different SCC. Kubernetes' own **Pod Security Admission** (`restricted` level) gives you similar rules on any cluster (M12).
 
-**4.6 Clean up the Sandbox.**
+**4.6 Clean up the Sandbox.** Name the kinds: `oc delete all` also walks deprecated kinds and prints warnings about them.
 
 ```bash
 oc delete pod root-test
-oc delete all,route,bc,is -l app=web
-oc delete bc,is -l build=web
+oc delete deployment,svc,route,bc,is -l app=web
+oc delete bc,is -l build=web --ignore-not-found
+oc get deployment,svc,route,bc,is,pods
 unset KUBECONFIG                    # back to kind and OKE in this terminal
+kubectl config current-context
+```
+
+**Expected** (the last two lines):
+
+```
+No resources found in <your-user>-dev namespace.
+kind-lab
 ```
 
 **Why it matters:** OpenShift's defaults (no root, no new projects without a request, builds and routes built in) are exactly the guard rails a platform team otherwise builds itself on plain Kubernetes. Moving to OpenShift is easy for workloads that already follow them and painful for those that don't.
@@ -477,7 +530,10 @@ cd ~/lab/work && lab status
 | `oci ce ...`: `NotAuthorizedOrNotFound` | wrong region or cluster OCID | `echo $CLUSTER` (must start `ocid1.cluster`); the region in `~/.oci/config` must be `ap-hyderabad-1` |
 | `oci ce cluster list-addons` is refused but `cluster get` works | your policy doesn't cover add-ons | tell the instructor; read the add-ons from the slide |
 | `oc login`: `error: The token provided is invalid or expired` | Sandbox tokens last about a day | copy a new login command from the console |
+| Your kind/OKE commands go to OpenShift; the prompt shows an `openshiftapps` context in a normal terminal | `oc login` ran without `export KUBECONFIG=...` (4.1) and wrote into `~/.kube/config` | While the Sandbox is current: `kubectl config view --minify --flatten > ~/.kube/sandbox.kubeconfig`, `chmod 600 ~/.kube/sandbox.kubeconfig`, `kubectl config use-context kind-lab`, then `kubectl config delete-context /api-<cluster>-p1-openshiftapps-com:6443/<your-user>`, `kubectl config delete-cluster api-<cluster>-p1-openshiftapps-com:6443`, `kubectl config delete-user <your-user>/api-<cluster>-p1-openshiftapps-com:6443` |
+| `oc login` ends with `Using project "".` | the Sandbox gives you three projects, so none is picked | `oc project "$(oc whoami)-dev"` (4.1) |
 | `oc new-project`: forbidden | the Sandbox allows only your own project | that's the point of 4.2; carry on |
 | `oc start-build`: `no such file Containerfile` | the patch in 4.3 didn't apply | `oc get bc web -o yaml \| grep -i dockerfilePath` |
 | After `unset KUBECONFIG`, kind and OKE are back but the Sandbox is gone | expected: the Sandbox lives in `~/.kube/sandbox.kubeconfig` | `export KUBECONFIG=$HOME/.kube/sandbox.kubeconfig` again |
+| Break-fix on **kind**: `ImagePullBackOff` for `localhost/web:1.0` | the kind cluster was recreated (`lab cluster`) after M2, so the image is gone from the nodes | load it again (Before you start) |
 | Break-fix: still `ImagePullBackOff` with the OCIR image | no `imagePullSecrets`, or `ocir-pull` missing | `kubectl --context oke get secret ocir-pull`; M2 9.5 |
