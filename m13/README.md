@@ -8,7 +8,7 @@ Key terms: [GLOSSARY.md#m13](../GLOSSARY.md#m13)
 
 **You need:** the baseline (kind cluster, `localhost/web:1.0` in kind; on OKE your namespace `student$NN` and your OCI CLI from M2). Behind? `lab start m13`.
 
-> Exercises 1 to 3 and the break-fix are tested on kind. **Exercise 4 (OCI Vault on OKE) is not tested yet**: it needs the instructor's ESO installation and IAM policy on the class cluster. Its blocks still say **Expected (draft)**.
+> Exercises 1 to 3 and the break-fix are tested on kind. Exercise 4 (OCI Vault on OKE) was tested on 6 Dec 2026 on a student seat with the class cluster's ESO and IAM policy.
 
 ## Before you start
 
