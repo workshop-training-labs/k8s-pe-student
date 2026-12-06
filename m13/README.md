@@ -226,7 +226,7 @@ oci vault secret create-base64 --compartment-id $COMP --vault-id $VAULT --key-id
   --wait-for-state ACTIVE --query 'data.{name:"secret-name",state:"lifecycle-state"}'
 ```
 
-**Expected (draft):** the vault takes 1-3 minutes to become ACTIVE, the key under a minute; the secret is `ACTIVE`. A `DEFAULT` vault with a `SOFTWARE` key is the low-cost option for a lab; production keys are usually `HSM`.
+**Expected:** the vault takes about 70 seconds to become ACTIVE, the key and the secret about 15-20 seconds each; the secret shows `"state": "ACTIVE"`. A `DEFAULT` vault with a `SOFTWARE` key is the low-cost option for a lab; production keys are usually `HSM`.
 
 **4.2 Point ESO at it.**
 
@@ -238,26 +238,28 @@ kubectl --context oke get secretstore,externalsecret
 kubectl --context oke get secret app-config -o jsonpath='{.data.API_KEY}' | base64 -d; echo
 ```
 
-**Expected (draft):** SecretStore `Valid`, ExternalSecret `SecretSynced`, and the Secret holds `v1-…`. The ESO Pod presented a token for `system:serviceaccount:student$NN:eso-reader`; OKE exchanged it for an OCI principal of type `workload`, and the policy `read secret-family … where request.principal.service_account = 'eso-reader'` allowed it.
+**Expected:** the ExternalSecret reaches `SecretSynced` / READY `True` within about 10 seconds, and the Secret holds `v1-…`. The SecretStore shows READY `True` with STATUS `ValidationUnknown`: the OCI provider doesn't test credentials up front when it uses workload identity. One or two `UpdateFailed ... could not get secret data from provider` warnings before `secret created` are normal while the first token is exchanged. The ESO Pod presented a token for `system:serviceaccount:student$NN:eso-reader`; OKE exchanged it for an OCI principal of type `workload`, and the policy `read secret-family … where request.principal.service_account = 'eso-reader'` allowed it.
 
 **4.3 Rotate in OCI Vault.**
 
 ```bash
-SID=$(oci vault secret list --compartment-id $COMP --name student$NN-api-key --query 'data[0].id' --raw-output)
+SID=$(oci vault secret list --compartment-id $COMP --name student$NN-api-key --all --query 'data[0].id' --raw-output)
 oci vault secret update-base64 --secret-id $SID --secret-content-content "$(printf 'v2-%s' $(openssl rand -hex 8) | base64)" --query 'data."current-version-number"'
 sleep 40; kubectl --context oke get secret app-config -o jsonpath='{.data.API_KEY}' | base64 -d; echo
 ```
 
-**Expected (draft):** version `2`, and within the 30 s refresh the Kubernetes Secret holds `v2-…`. Vault keeps every version; ESO can pin one (`remoteRef.version`) for controlled rollouts.
+**Expected:** version `2`, and within the 30 s refresh (about 10-15 s in practice) the Kubernetes Secret holds `v2-…`. Vault keeps every version; ESO can pin one (`remoteRef.version`) for controlled rollouts.
 
 **4.4 Clean up OKE.**
 
 ```bash
 kubectl --context oke delete -f oke/secretstore.mine.yaml
-oci vault secret schedule-secret-deletion --secret-id $SID --time-of-deletion $(date -u -d '+1 day' +%Y-%m-%dT%H:%M:%SZ)
+oci vault secret schedule-secret-deletion --secret-id $SID --time-of-deletion $(date -u -d '+2 days' +%Y-%m-%dT%H:%M:%SZ)
 oci kms management vault schedule-deletion --vault-id $VAULT --time-of-deletion $(date -u -d '+7 days' +%Y-%m-%dT%H:%M:%SZ)
 kubectl config use-context kind-lab
 ```
+
+**Expected:** both deletions answer with the scheduled time and state `SCHEDULING_DELETION` (then `PENDING_DELETION`); the key goes with the vault. A secret's deletion date must be 1-30 days ahead and a vault's 7-30 days; exactly `+1 day` can be rejected with `ScheduledTimeOfDeletion is in invalid range` because a second has passed by the time OCI checks it, hence `+2 days`.
 
 OCI never deletes vaults or secrets immediately: deletion is scheduled (7 days minimum for vaults) so a mistake can be undone.
 
