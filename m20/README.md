@@ -268,7 +268,9 @@ kubectl --context oke logs -l app.kubernetes.io/component=web --tail=3
 helm --kube-context oke uninstall shop -n student$NN
 ```
 
-**Expected** *(draft)*: chart 0.1.0, app 1.0 from OCIR; one Pod Running on an OKE node; its uvicorn startup lines. The same chart and the same image ran on a laptop-sized kind cluster and on a managed cloud cluster; only values changed. (Argo CD could deliver to OKE too, as a second destination cluster: `argocd cluster add`.)
+Already logged in to Helm from M18 (the login survives reboots)? Skip the three login lines.
+
+**Expected:** `appVersion: "1.0"` and `version: 0.1.0` pulled from OCIR; `STATUS: deployed`; the rollout finishes in about 10 seconds with two Pods Running on different OKE nodes; the logs show `Uvicorn running on http://0.0.0.0:8080` and `GET /healthz ... 200 OK` (readiness uses `/healthz` because Redis is off, see M18 6.4); then `release "shop" uninstalled`. The same chart and the same image ran on a laptop-sized kind cluster and on a managed cloud cluster; only values changed. (Argo CD could deliver to OKE too, as a second destination cluster: `argocd cluster add`.)
 
 ## Exercise 7: Three incidents
 
