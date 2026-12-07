@@ -28,4 +28,4 @@ Do this on your own laptop or on the lab VM's desktop (Chrome is installed there
 
 ## Then
 
-Keep the [cheat sheet](CHEATSHEET.md) ([PDF](CHEATSHEET.pdf)) open all week; look up any unfamiliar term in the [glossary](GLOSSARY.md). Optional viewer: **Headlamp** on your desktop (Applications → Development) shows your clusters graphically; the exercises use `kubectl`, and the cheat sheet section 7 says how to see your namespace on OKE. Then open the [course guides](README.md) and start with [Module 1](m1/README.md).
+Keep the [cheat sheet](CHEATSHEET.md) ([PDF](CHEATSHEET.pdf)) open all week; look up any unfamiliar term in the [glossary](GLOSSARY.md). Optional viewer: **Headlamp** on your desktop (Applications → Development) shows your clusters graphically; the exercises use `kubectl`, and the cheat sheet section 7 says how to see your namespace on OKE. **Freelens** (also under Applications → Development, or the desktop icon) is a richer desktop UI that reads the same kubeconfig; the guides still use `kubectl`. Then open the [course guides](README.md) and start with [Module 1](m1/README.md).
