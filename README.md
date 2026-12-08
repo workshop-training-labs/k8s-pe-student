@@ -8,6 +8,8 @@ Everything you need for the hands-on labs. It is already on your lab VM in `~/la
 >
 > **New word? [GLOSSARY.md](GLOSSARY.md)** ([PDF](GLOSSARY.pdf)): every course term, module by module, with an A-Z index.
 
+> **Want more depth? [reference/](reference/)**: the instructor's notes workbook (Docker, Kubernetes, Helm, CNI/CSI and more), optional reading.
+
 ## Lab guides
 
 | Day | Module | Guide | Slides (PDF) |
