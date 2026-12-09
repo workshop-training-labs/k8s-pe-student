@@ -91,6 +91,45 @@ REVISION	UPDATED                 	STATUS  	CHART                	APP VERSION	DES
 
 Nine objects, and one Secret. Helm keeps each revision's rendered manifest and values in a Secret of type `helm.sh/release.v1`, compressed, in the release's namespace. That's the whole "Helm database": no server side, nothing outside the cluster.
 
+**1.2b Look inside the release Secret.** Helm stores the release as JSON, gzips it and base64-encodes it into the Secret's `release` field; Kubernetes base64-encodes every Secret value once more. So: decode twice, then gunzip.
+
+```bash
+REL=$(kubectl get secret -n kube-system sh.helm.release.v1.metrics-server.v1 -o jsonpath='{.data.release}' | base64 -d | base64 -d | gunzip)
+echo "$REL" | jq -c 'keys'                                 # what one revision holds
+echo "$REL" | jq -r '.chart.templates[].name' | head -5     # the chart itself: its template files
+echo "$REL" | jq -r '.chart.templates[] | select(.name=="templates/deployment.yaml") | .data' | base64 -d | sed -n 11,13p
+echo "$REL" | jq -r '.manifest' | awk '/^kind: Deployment/{d=1} d && /^spec:/{print; getline; print; exit}'   # the same lines, rendered
+echo "$REL" | jq -c '{chart_default_replicas: .chart.values.replicas, you_set: .config}'
+```
+
+**Expected:**
+
+```
+["apply_method","chart","config","info","manifest","name","namespace","version"]
+templates/NOTES.txt
+templates/_helpers.tpl
+templates/apiservice.yaml
+templates/certificate.yaml
+templates/clusterrole-aggregated-reader.yaml
+spec:
+  replicas: {{ .Values.replicas }}
+  {{- if not (has (quote .Values.revisionHistoryLimit) (list "" (quote ""))) }}
+spec:
+  replicas: 1
+{"chart_default_replicas":1,"you_set":{"args":["--kubelet-insecure-tls"]}}
+```
+
+The template list may be in a different order on yours. `apply_method` is new in Helm 4 (`ssa` = server-side apply, the Helm 4 default; Helm 3 has no such key). One revision holds:
+
+| Key | What it is | Same as |
+|---|---|---|
+| `chart` | the whole chart, unpacked: `Chart.yaml` (`metadata`), default values (`values`), every template **before** rendering, other files | the `.tgz` contents |
+| `config` | only the values you supplied | `helm get values` |
+| `manifest` | the YAML Helm sent, **after** rendering | `helm get manifest` |
+| `info` | status, timestamps, description, the chart's notes | `helm status` |
+
+**Why it matters:** this is how `helm get` and `helm rollback` work with no server and no `.tgz`: everything is in the cluster. It's also why the Secret type matters: values often hold passwords, and anyone allowed to `get secrets` in the namespace can read every value ever set on the release, in plain text after these three steps. Each revision is a full copy, so long histories cost etcd space (`--history-max`, default 10).
+
 **1.3 Upgrade, then roll back.** Predict first: how long does each take?
 
 ```bash
