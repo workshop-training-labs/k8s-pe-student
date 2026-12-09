@@ -267,6 +267,26 @@ for i in $(seq 200); do curl -s -H 'Host: shop.lab' localhost:30080/api/info | j
 
 Weights belong to the route rule, not to the Pods: v1 has 3 Pods and v2 has 2, yet the split follows 90/10, then 50/50. Through the plain Service `web` it would follow the Pod count (2 of 5 = 40% v2).
 
+**How a canary rollout works in real life.** You just did one step by hand. In production the same weight change is repeated in stages:
+
+1. **Deploy v2 next to v1, with 0% of traffic.** Both versions are fully running; nothing changes for users yet.
+2. **Let internal users in first** with the `x-version: v2` header (rule 0) or the `/v2` path (rule 1), and check v2 against real backends.
+3. **Send 1-10% of real traffic to v2** (rule 2's weights), then **watch** error rate, latency (p95/p99) and business signals such as checkout success, comparing v2 with v1 over the same window.
+4. **If it looks healthy, step up:** 25, 50, then 100%, with a watch period at each step.
+5. **If it doesn't, roll back instantly:** set v2's weight to 0. No redeploy, no Pod restarts, and only the canary slice was ever exposed.
+6. **Finish:** once v2 has had 100% for a while, delete v1 (or scale it to 0); v2 becomes the new stable version.
+
+**Argo Rollouts** and **Flagger** automate steps 3-5: they change the weights on a schedule, query metrics (for example a Prometheus error rate) at each step, and roll back on their own when a check fails. Both work with Gateway API and Istio (M10).
+
+| Strategy | What changes | Rollback | Cost |
+|---|---|---|---|
+| Rolling update (M2) | Pods are replaced gradually; the share follows the Pod count | another rollout | lowest: no extra Pods |
+| **Canary** | both versions run; a **weight** decides who gets v2 | weight to 0, instant | some extra Pods during the rollout |
+| Blue/green | both versions run; switch 0 to 100% in one step | switch back, instant | double capacity during the switch |
+| A/B test | route by **who** the user is (header, cookie), not a random share | remove the rule | answers a product question, not release safety |
+
+Watch out for: **database changes** must work with both versions while they run side by side (expand, then contract); a random split can **bounce one user between versions** (match on a header or cookie if that matters); and with **low traffic**, 10% of very few requests isn't enough data to judge.
+
 **3.5 Look at what Envoy was told.**
 
 ```bash
