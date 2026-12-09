@@ -353,6 +353,36 @@ web    Deployment/web   cpu: <unknown>/60%   1         6         1          8m55
 
 The HPA no longer scales. Find out why using only `kubectl describe hpa web`, and fix it **without** deleting the HPA.
 
+<details><summary>What the setup commands do (open this if you'd rather not guess at the first line)</summary>
+
+**Line 1** edits the live Deployment `web` in place with a **JSON Patch** (`--type=json`): an exact list of operations on fields, addressed by a path.
+
+```
+kubectl patch deploy web                  # change the live Deployment "web"; no YAML file involved
+  --type=json                             # JSON Patch (RFC 6902): exact operations on exact paths
+  -p '[{"op":"remove",                    # the operation: delete...
+        "path":"/spec/template/spec/containers/0/resources"}]'   # ...this field
+```
+
+The path walks the object like folders: `spec` → `template` (the Pod blueprint) → `spec` → `containers` → `0` (the first container, `web`) → `resources`. So it deletes the whole `resources:` block of that container:
+
+```yaml
+containers:
+- name: web
+  image: localhost/web:1.0
+  resources:                               # <- this block is removed
+    requests: {cpu: 50m, memory: 64Mi}
+    limits:   {cpu: 500m, memory: 256Mi}
+```
+
+**Line 2:** anything under `spec.template` is part of the Pod blueprint, so the change starts a rolling update; `rollout status` waits until the new Pods have replaced the old ones.
+
+**Line 3:** waits a minute so the HPA has tried a few times, then shows what it sees.
+
+`kubectl patch` has three types. The default (`strategic`) merges a partial YAML into the object, and lists such as `containers` are matched by `name`. `merge` also takes a partial object, but replaces lists whole. `json`, used here, is the easiest way to *remove* a field or to point at one list entry by its index. The catch is that `/containers/0` depends on the order of the list.
+
+</details>
+
 <details><summary>Hint, then the fix</summary>
 
 Look at `Conditions`, not only `Events`: `ScalingActive False … FailedGetResourceMetric … failed to get cpu utilization: missing request for cpu in container web of Pod web-…`. (The first events after the rollout say `no metrics returned` and `pods might be unready`: that's only the new Pod being too young to have a sample.) Utilization is a percentage **of the request**; with no request there is nothing to divide by. Put the request back: `kubectl apply -f 01-web.yaml` (or `kubectl set resources deploy web --requests=cpu=50m,memory=64Mi --limits=cpu=500m,memory=256Mi`). About 45 s later `TARGETS` reads `cpu: 4%/60%` again. A LimitRange with default requests (M3) prevents this class of problem namespace-wide.
