@@ -10,6 +10,16 @@ Key terms: [GLOSSARY.md#m8](../GLOSSARY.md#m8)
 
 All outputs below are real: a lab VM with a fresh kind cluster, 3 December 2026. Names with random suffixes, times and IP addresses will differ on yours.
 
+## The three ideas behind this module
+
+1. **CPU is the wrong signal for queue workers.** A worker that waits on a queue uses almost no CPU, whether 0 or 5,000 jobs are waiting. The right signal is **how much work is waiting**: the queue length, the consumer lag or the number of rows to process. The HPA from M7 can't read a queue, and it can never go below 1 replica.
+2. **KEDA (Kubernetes Event-Driven Autoscaling) adds that signal and adds zero.** You write one small object, a **ScaledObject**, that says "scale Deployment X on queue Y, target N jobs per Pod, min 0, max 10". KEDA then does two jobs:
+   - **0 ↔ 1 is done by the KEDA operator itself.** It checks the queue every few seconds and switches the Deployment on or off.
+   - **1 ↔ N is done by an ordinary HPA** that KEDA creates for you (`keda-hpa-<name>`). KEDA feeds it the queue length as an **external metric**.
+3. **KEDA plugs into Kubernetes the same way Metrics Server does.** Metrics Server serves `metrics.k8s.io`. KEDA serves `external.metrics.k8s.io` through the same aggregation layer. The HPA formula is unchanged: `replicas = ceil(current value ÷ target)`, so 50 jobs ÷ 5 per Pod = 10 Pods.
+
+You'll see each idea in action: Exercise 1 installs the pieces, Exercise 2.3 shows the 0 → 1 → 10 → 0 split between the operator and the HPA, and Exercise 2.4 reads the external metric directly.
+
 ## Before you start
 
 **Starting state:** kind cluster `lab`, Metrics Server running, no `keda` namespace.
