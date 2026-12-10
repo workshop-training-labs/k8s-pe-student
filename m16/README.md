@@ -257,7 +257,7 @@ kubectl get pods -o wide
 Your instructor shows this on the class cluster; you watch. On OKE, Oracle runs the control plane, so the steps shrink to two:
 
 1. **Control plane:** pick a newer version for the cluster (Console, or `oci ce cluster update --kubernetes-version`). Oracle upgrades the API servers; the cluster stays reachable.
-2. **Nodes:** upgrade the node pool's version, then **cycle** the nodes: OKE adds a new node (surge), cordons and drains an old one (respecting PodDisruptionBudgets), and deletes it, one node at a time.
+2. **Nodes:** upgrade the node pool's version, then **cycle** the nodes: OKE adds a new node (surge), cordons and drains an old one (respecting PodDisruptionBudgets), and deletes it, one node at a time. If a PodDisruptionBudget blocks a drain, OKE keeps retrying for the node pool's **eviction grace period** (60 minutes by default, and that's also the maximum). After that it either deletes the node anyway (only if "Force terminate after grace period" is selected) or stops: the work request fails and the node pool shows **Needs attention**. The break-fix below shows the kind of PDB that causes this.
 
 The class cluster runs v1.36.4 and OKE offers v1.37.0 and v1.37.1, the same one-minor step you just did by hand. Your PDBs are what make node cycling safe; without them, a drain can take every replica at once.
 

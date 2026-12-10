@@ -304,7 +304,9 @@ Sync Status:        Synced to main (64d39e8)
 Health Status:      Healthy
 NAME             ADDRESSTYPE   PORTS   ENDPOINTS      AGE
 shop-web-nrpfc   IPv4          8081    10.244.2.211   61s
-``` The fix is a revert in Git, not a `kubectl edit` (self-heal would undo that):
+```
+
+The fix is a revert in Git, not a `kubectl edit` (self-heal would undo that):
 
 ```bash
 cd ~/lab/work/m19/shop-deploy && git revert --no-edit HEAD && git push -q && cd ~/lab/work/m20

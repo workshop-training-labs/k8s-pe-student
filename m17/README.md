@@ -314,7 +314,9 @@ kubectl delete namespace logging shop
 release "fluent-bit" uninstalled
 namespace "logging" deleted
 namespace "shop" deleted
-``` `localhost/web:1.0` stays in kind.
+```
+
+`localhost/web:1.0` stays in kind.
 
 ## Troubleshooting
 
