@@ -258,7 +258,7 @@ podman logs oidc-app | tail -6
 
 **What happened in those redirects:** the app sent the browser to Keycloak with a **state** (against forged callbacks) and a **PKCE code challenge** (so a stolen code is useless). Keycloak authenticated the user against LDAP and sent the browser back with a one-time **code**. The app exchanged the code, plus its client secret and the PKCE verifier, for tokens over a back channel, and checked the ID token's signature, issuer, audience and expiry before trusting a single claim.
 
-**Where this goes next:** M15 puts the same Keycloak in front of APIs (APISIX validates tokens, so services don't have to), and M19 signs into Argo CD with it. On OKE, OCI IAM Identity Domains play Keycloak's role, and Kubernetes itself can accept OIDC tokens for `kubectl` (structured authentication configuration).
+**Where this goes next:** M15 puts the same Keycloak in front of APIs (APISIX validates tokens, so services don't have to), and M19 signs into Argo CD with it. On OKE, OCI IAM Identity Domains play Keycloak's role, and Kubernetes itself can accept OIDC tokens for `kubectl` (structured authentication configuration). On OKE this is configured per cluster and needs an **Enhanced** cluster; it isn't on by default.
 
 ## Break-fix challenge
 
