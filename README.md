@@ -14,15 +14,15 @@ Everything you need for the hands-on labs. It is already on your lab VM in `~/la
 
 | Day | Module | Guide | Slides (PDF) |
 |---|---|---|---|
-| 1 | M1 · Lab platform and Kubernetes architecture | [m1/README.md](m1/README.md) | [m1-slides.pdf](slides/m1-slides.pdf) |
-| 1 | M2 · Images, Pods, Deployments, Services and configuration | [m2/README.md](m2/README.md) | [m2-slides.pdf](slides/m2-slides.pdf) |
-| 1 | M3 · Probes, requests and limits, QoS, namespaces and quotas | [m3/README.md](m3/README.md) | [m3-slides.pdf](slides/m3-slides.pdf) |
-| 1 | M4 · Distributions: OKE, OCNE and OpenShift basics | [m4/README.md](m4/README.md) | [m4-slides.pdf](slides/m4-slides.pdf) |
-| 2 | M5 · Pod lifecycle, rollouts, disruption budgets and labels | [m5/README.md](m5/README.md) | [m5-slides.pdf](slides/m5-slides.pdf) |
-| 2 | M6 · Scheduling: affinity, topology spread, taints, DaemonSets and static Pods | [m6/README.md](m6/README.md) | [m6-slides.pdf](slides/m6-slides.pdf) |
-| 2 | M7 · Helm basics, the metrics pipeline and the Horizontal Pod Autoscaler | [m7/README.md](m7/README.md) | [m7-slides.pdf](slides/m7-slides.pdf) |
-| 2 | M8 · Event-driven autoscaling with KEDA | [m8/README.md](m8/README.md) | [m8-slides.pdf](slides/m8-slides.pdf) |
-| 3 | M9 · Services deep dive and north-south traffic with Gateway API | [m9/README.md](m9/README.md) | [m9-slides.pdf](slides/m9-slides.pdf) |
+| 1 | M1 · Lab platform and Kubernetes architecture | [m1/README.md](m1/README.md) | [m01-slides.pdf](slides/m01-slides.pdf) |
+| 1 | M2 · Images, Pods, Deployments, Services and configuration | [m2/README.md](m2/README.md) | [m02-slides.pdf](slides/m02-slides.pdf) |
+| 1 | M3 · Probes, requests and limits, QoS, namespaces and quotas | [m3/README.md](m3/README.md) | [m03-slides.pdf](slides/m03-slides.pdf) |
+| 1 | M4 · Distributions: OKE, OCNE and OpenShift basics | [m4/README.md](m4/README.md) | [m04-slides.pdf](slides/m04-slides.pdf) |
+| 2 | M5 · Pod lifecycle, rollouts, disruption budgets and labels | [m5/README.md](m5/README.md) | [m05-slides.pdf](slides/m05-slides.pdf) |
+| 2 | M6 · Scheduling: affinity, topology spread, taints, DaemonSets and static Pods | [m6/README.md](m6/README.md) | [m06-slides.pdf](slides/m06-slides.pdf) |
+| 2 | M7 · Helm basics, the metrics pipeline and the Horizontal Pod Autoscaler | [m7/README.md](m7/README.md) | [m07-slides.pdf](slides/m07-slides.pdf) |
+| 2 | M8 · Event-driven autoscaling with KEDA | [m8/README.md](m8/README.md) | [m08-slides.pdf](slides/m08-slides.pdf) |
+| 3 | M9 · Services deep dive and north-south traffic with Gateway API | [m9/README.md](m9/README.md) | [m09-slides.pdf](slides/m09-slides.pdf) |
 | 3 | M10 · Istio: architecture, traffic management, resilience and mTLS | [m10/README.md](m10/README.md) | [m10-slides.pdf](slides/m10-slides.pdf) |
 | 3 | M11 · Storage: volumes, claims, StorageClasses and StatefulSets | [m11/README.md](m11/README.md) | [m11-slides.pdf](slides/m11-slides.pdf) |
 | 4 | M12 · RBAC, ServiceAccounts and NetworkPolicy | [m12/README.md](m12/README.md) | [m12-slides.pdf](slides/m12-slides.pdf) |
