@@ -207,7 +207,7 @@ token
 {"sub":"system:serviceaccount:team-a:inspector","exp":"2027-12-03T23:37:23Z","pod":"inspector"}
 ```
 
-The Pod list works (ClusterRole `view` bound in `team-a`); Secrets give `403` (`view` deliberately excludes Secrets). The token is **projected** and **bound** to this Pod: useless once the Pod is deleted. It asks for 3607 seconds, yet `exp` is a year away: the API server extends projected tokens by default (`--service-account-extend-token-expiration`) so that old clients which never re-read the file keep working, and it logs any use after the first hour. The kubelet still refreshes the file well before that.
+The Pod list works (ClusterRole `view` bound in `team-a`); Secrets give `403` (`view` deliberately excludes Secrets). The token is **projected** and **bound** to this Pod: useless once the Pod is deleted. It asks for 3607 seconds, yet `exp` is a year away: the API server extends projected tokens by default (`--service-account-extend-token-expiration`) so that old clients which never re-read the file keep working, and it logs any use after the first hour. The kubelet still refreshes the file well before that: once 80% of the requested lifetime has passed (about 48 minutes here).
 
 **Why it matters:** every Pod gets a token by default, even if it never calls the API. For workloads that don't need it set `automountServiceAccountToken: false`: one less credential to steal if the container is compromised. On OKE, the same projected tokens are what **workload identity** exchanges for OCI credentials (no API keys in Pods).
 
@@ -282,7 +282,7 @@ exit 124
 
 Policies are **additive allow-lists** per Pod: once any policy selects a Pod for a direction, only what some policy allows gets through. Both ends need a matching rule (egress on the client, ingress on the server) when both are under default deny.
 
-**Why it matters:** NetworkPolicy is enforced by the **CNI plugin**, not by Kubernetes itself. kindnet (kind's CNI) enforces it, as you just saw; on OKE, flannel does **not**: you'd use the OCI VCN-Native Pod Networking CNI with NSGs, or install Calico for policy. A NetworkPolicy object on a cluster whose CNI ignores it is silently a no-op.
+**Why it matters:** NetworkPolicy is enforced by the **CNI plugin**, not by Kubernetes itself. kindnet (kind's CNI) enforces it, as you just saw; on OKE, flannel does **not**, so you install Calico to enforce NetworkPolicy (Oracle documents this setup). The OCI VCN-Native Pod Networking CNI gives Pods VCN IP addresses, so network security groups (NSGs) can filter their traffic, but that is coarse filtering at the VCN level, not NetworkPolicy. A NetworkPolicy object on a cluster whose CNI ignores it is silently a no-op.
 
 ## Break-fix challenge
 

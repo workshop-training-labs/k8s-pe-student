@@ -238,7 +238,7 @@ kubectl --context oke get secretstore,externalsecret
 kubectl --context oke get secret app-config -o jsonpath='{.data.API_KEY}' | base64 -d; echo
 ```
 
-**Expected:** the ExternalSecret reaches `SecretSynced` / READY `True` within about 10 seconds, and the Secret holds `v1-…`. The SecretStore shows READY `True` with STATUS `ValidationUnknown`: the OCI provider doesn't test credentials up front when it uses workload identity. One or two `UpdateFailed ... could not get secret data from provider` warnings before `secret created` are normal while the first token is exchanged. The ESO Pod presented a token for `system:serviceaccount:student$NN:eso-reader`; OKE exchanged it for an OCI principal of type `workload`, and the policy `read secret-family … where request.principal.service_account = 'eso-reader'` allowed it.
+**Expected:** the ExternalSecret reaches `SecretSynced` / READY `True` within about 10 seconds, and the Secret holds `v1-…`. The SecretStore shows READY `True` with STATUS `ValidationUnknown`: the OCI provider doesn't test credentials up front when it uses workload identity. One or two `UpdateFailed ... could not get secret data from provider` warnings before `secret created` are normal while the first token is exchanged. The ESO Pod presented a token for `system:serviceaccount:student$NN:eso-reader`; OKE exchanged it for an OCI principal of type `workload`, and the policy `read secret-family … where request.principal.service_account = 'eso-reader'` allowed it. Workload identity needs an **Enhanced** OKE cluster (the class cluster is one); on a Basic cluster this token exchange isn't available.
 
 **4.3 Rotate in OCI Vault.**
 
