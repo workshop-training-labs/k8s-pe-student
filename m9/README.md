@@ -309,6 +309,8 @@ httproute/default/web/rule/2
 
 One virtual host for `shop.lab` on the Gateway's `http` listener, and one Envoy **cluster** (a pool of upstream endpoints) per route rule. You never wrote Envoy configuration: the controller translated the Gateway API objects into it. The admin interface on port 19000 is the same one Istio's proxies expose in M10.
 
+**Going further:** [gateway-map.md](gateway-map.md) follows one request through every box this exercise builds, with the YAML line behind each one. It also compares Envoy's control plane with its data plane, and shows which URL reaches v1 and v2, with `curl` and in Chrome.
+
 ## Exercise 4: Your own load balancer on OKE (3.2)
 
 Each student gets one OCI Network Load Balancer (NLB) for this exercise. The class has a quota of 40, so delete yours at the end.
