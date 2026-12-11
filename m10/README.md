@@ -234,6 +234,8 @@ $C curl -s -X POST web/api/info; echo
 
 **Why it matters:** **PeerAuthentication** decides *how* peers must connect (mTLS required or optional); **AuthorizationPolicy** decides *who* may do *what*, based on the verified identity. Together they give zero-trust between services without touching application code: the policy names a ServiceAccount, never an IP.
 
+**Going further:** [mesh-map.md](mesh-map.md) follows one call from `client` to a web Pod through both sidecars, with the YAML line behind each box. It also explains what a mesh is for, compares istiod with the Envoy data plane and with M9's Envoy Gateway, and lists the commands that reach v1 and v2.
+
 ## Break-fix challenge
 
 ```bash
